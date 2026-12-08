@@ -1,0 +1,192 @@
+# AIRFIBER Vendo owner lookup from supplied inventory. Columns: number|location|owner.
+# Blank/--- entries are intentionally retained as unknown. Source-of-truth owner edits can be made here.
+0|LINGION|HOME
+1|LINGION|Gargar
+2|LINGION|Lofranco
+3|LINGION|Mara
+4|LINGION|Montes
+5|LINGION|MOmpoc
+6|LINGION|Mayo
+7|LINGION|Cuhay
+8|LINGION|Cantery
+9|LINGION|Manti
+10|LINGION|Hinoyog
+11|LINGION|Salvador
+12|LINGION|Sasahec
+13|LINGION|Cabunilas
+14|LINGION|Cutin
+15|LINGION|Kingⁿ
+16|LINGION|Jubil
+18|LINGION|Marjun
+19|LINGION|Flora
+20|LINGION|Weng2x
+21|LINGION|Makinano
+22|LINGION|Carolyn
+23|LINGION|Pasagde
+24|LINGION|Almon
+25|LINGION|Mamatig
+26|LINGION|KolROlly
+27|LINGION|Joy
+28|LINGION|Cordova
+29|LINGION|Lyn²
+30|LINGION|Sabal
+31|LINGION|Elsa Gonhay
+32|LINGION|Lorry
+33|LINGION|Tambi
+34|STO. NINO|Saldi
+35|LINGION|Lahayon
+36|LINGION|Tatang
+37|STO. NINO|Pepito
+38|STO. NINO|Laurel
+39|STO. NINO|Melgo
+40|STO. NINO|FerryJoyMangubat-Z2
+41|LINGION|GGBARRIO
+42|LINGION|Pantonial
+43|LINGION|Resano
+44|STO. NINO|Hablos
+45|STO. NINO|Oracion
+46|STO. NINO|Mata
+47|STO. NINO|EmieMangubat
+48|LINGION|Buclasan
+49|LINGION|Barit
+50|LINGION|AnnNanale
+51|LINGION|MaiBesana
+52|LINGION|Pinas
+53|Caagsaman|Poultry
+54|LINGION|LolitaGonhay
+55|LINGION|Pasilan
+56|LINGION|Pajardo
+57|LINGION|Tabonan
+58|LINGION|Malou
+59|LINGION|---
+60|LINGION|Ranese
+61|LINGION|Lumantas
+62|LINGION|Naypa
+63|LINGION|Blanco
+64|LINGION|MarcianaMangubat
+65|LINGION|Paling
+66|LINGION|Ayuman 1 old
+67|LINGION Z5|Himulatan
+68|STO NINO|Cruz
+69|LINGION Z5|Hablos 2
+70|LINGION Z5|Ayuman2 old now 367
+71|LINGION Z5|Epanto
+72|LINGION Z5|Briones
+73|LINGION Z5|ValleLoisrute
+74|LINGION Z5|LomponC
+75|LINGION Z3|Gogong
+77|LINGION Z3|Baclayon
+78|LINGION Z9|Cuhay 2
+79|CampoJuan|Ponce
+80|STO NINO Z3|Maghanoy
+81|LingionZ10|Macabudbud
+82|LingionZ10|ShairaPantonial
+83|LingionZ3|Neil
+85|LingionZ3|Gege
+86|STO NINO Z4|Bel-ida
+87|LingionZ10|Resano2
+88|Gabok10|Villanueva
+89|STO NINO Z2|Lynlyn
+90|LingionZ9|PeterQuarry
+92|Lingion|Lumie
+93|Dicklum|Alinob
+94|Lingion|Dangop
+95|Lingionz10|Archie
+96|Lingionz10|Mat-ao
+97|Lingionz10|Perez
+98|Lingionz10|Poultry Z10
+201|Dalirig|Madelyn Pagayao
+202|Dalirig|Abunda
+203|Dalirig|Gonzaga
+300|Lingion z5|---
+301|Lingion z5|---
+302|Lingion z5|Oras
+303|Lingion z5|Bustamante
+304|Lingion z5|Magsayo
+305|Lingion z5|Jerusalem
+306|Lingion z6|Lumie
+307|Lingion z10|Papa Archie
+308|Dalirig|Papa EnEn
+309|Dalirig|Ednalgan
+310|STONI|Casas
+311|Lingionz10|Mata2
+312|Lingionz4|Cutin
+313|Lingionz4|LeslieNioda
+314|Lingionz2|Salvacion
+315|Kihari|Tumampong
+316|Lingionz11|DSA Store
+317|Lingionz4|Koko
+318|Lingionz1|Lebria
+319|Lingionz1|lipanta salvador
+320|Lingion|Secuya
+321|Lingionz4|OmpocZ4
+322|Lingionz5|---
+323|Lingionz5|BakeryVendo
+324|Lingionz5|Letchejan
+325|Lingionz5|BesanaMaiMai
+326|Lingionz5|---
+328|GabokZ10|Magdula
+329|GabokZ10|Tumaquin
+330|GabokZ10|Catubay
+331|Bulagok|Horigue
+332|GabokZ4|Serrano
+333|Lingionz5|Anlagan
+334|Lingion1b|Alcontin
+335|Dalirig|Azucena
+336|Lingion1b|Intsik
+337|Gabok z10|Sablayan
+338|Sto. Nino|Hagbay
+339|Sto. Nino|Bakni
+340|Sto. Nino|Calotes
+341|Lingion|Enluran
+342|Lingion|ArchieBesana
+343|Dalirig|Dapar
+344|Sto. Nino|Eva Valles Hablos
+345|Lingion|Mancawan
+346|Lingion|Quarry
+347|Lingion|Velasco
+348|Lingion|Colem z10
+349|Lingion|---
+350|Lingion|Lahayon Dutch
+351|Lingion|Jingle
+352|Lingion|Letlet
+353|Lingion|Agol ???
+354|Lingion z5|Cadavos
+356|Sto. Nino|Paulita Jerusalem
+357|Sto. Nino|wella eltagonde
+358|Lingion Z4|BakeryZ4
+359|LingionZ6|Ayuman1
+360||---
+361|LingionZ10|Decena
+362|Sto. NinoZ1|Valbuena
+363|LingionZ2|Lumantas2
+364|LingionZ9|Rania
+365|Sto. Nino|Hablos 3
+366|LingionZ10|Talirungan
+367|LingionZ5|ayuman2
+368|Lingionz4|Ompoc
+369|Zone10|Colem
+370|Sambalon|---
+371|STO NINO|---
+372|LINGION|---
+373|Gabok z4|Seviilano
+374|Lahayon|mirasol
+375|Lahayon|nelson
+376|Cuhay|figoroa
+377||Tingga
+378||April
+379|Caagsaman|Hinoyog
+380|Lingion z11|store
+382|Lahayon|Itang
+383|Sto. nino|Opo
+384|Mancawan|Dodong
+385||ashley pinara
+386||Conching Hambre
+387||Bernat - WALA HUMAN
+388||Baslan
+389||kinsa ni
+390|Sto. nino|Juntilla
+391|Sto. nino|Juntilla
+392||JERUSALEM kress vendo
+393||Essoy Edoy
+398||CCTV server
