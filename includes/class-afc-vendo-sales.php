@@ -174,7 +174,7 @@ final class AFC_Vendo_Sales {
 
 
 	/**
-	 * Map only 10.0.<third-octet>.251 netwatch hosts. Other hosts are
+	 * Map 10.0.N.251 to N and 10.3.N.251 to 300+N, including operator exceptions. Other hosts are
 	 * intentionally ignored; they might monitor unrelated equipment.
 	 * Netwatch state is refreshed in one read-only API call.
 	 */
@@ -212,9 +212,13 @@ final class AFC_Vendo_Sales {
 		$conflicts = array();
 		foreach ( $rows as $row ) {
 			$host = isset( $row['host'] ) ? (string) $row['host'] : '';
-			if ( ! preg_match( '/^10\.0\.(\d{1,3})\.251$/', $host, $match ) ) continue;
-			$number = (int) $match[1];
-			if ( $number > 255 || ! empty( $row['disabled'] ) && in_array( strtolower( (string) $row['disabled'] ), array( 'true', 'yes', '1' ), true ) ) continue;
+			if ( ! preg_match( '/^10\.(0|3)\.(\d{1,3})\.251$/', $host, $match ) ) continue;
+			$octet = (int) $match[2];
+			if ( $octet > 255 ) continue;
+			$number = '3' === $match[1] ? 300 + $octet : $octet;
+			// Operator-supplied exception: 10.3.23.251 identifies Vendo 332.
+			if ( '10.3.23.251' === $host ) $number = 332;
+			if ( ! empty( $row['disabled'] ) && in_array( strtolower( (string) $row['disabled'] ), array( 'true', 'yes', '1' ), true ) ) continue;
 			$status = isset( $row['status'] ) ? strtolower( trim( (string) $row['status'] ) ) : '';
 			if ( ! in_array( $status, array( 'up', 'down' ), true ) ) $status = 'unknown';
 			if ( isset( $output[ $number ] ) ) {
