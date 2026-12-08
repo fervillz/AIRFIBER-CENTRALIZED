@@ -208,13 +208,18 @@ final class AFC_Vendo_Sales {
 		$rows = self::response( $socket, 600 );
 		fclose( $socket );
 		if ( is_wp_error( $rows ) ) return $rows;
+		if ( empty( $rows ) ) return new WP_Error( 'afc_vendo_netwatch_empty', 'Netwatch returned no entries from ' . self::HOST . '. Check the saved router connection and Netwatch read permissions.' );
 		$output = array();
 		$conflicts = array();
+		$matched_hosts = 0;
 		foreach ( $rows as $row ) {
-			$host = isset( $row['host'] ) ? (string) $row['host'] : '';
+			$host = isset( $row['host'] ) ? trim( (string) $row['host'] ) : '';
+			// RouterOS can append @vrf to a Netwatch host. Match its address.
+			$host = explode( '@', $host, 2 )[0];
 			if ( ! preg_match( '/^10\.(0|3)\.(\d{1,3})\.251$/', $host, $match ) ) continue;
 			$octet = (int) $match[2];
 			if ( $octet > 255 ) continue;
+			$matched_hosts++;
 			$number = '3' === $match[1] ? 300 + $octet : $octet;
 			// Operator-supplied exception: 10.3.23.251 identifies Vendo 332.
 			if ( '10.3.23.251' === $host ) $number = 332;
@@ -236,6 +241,10 @@ final class AFC_Vendo_Sales {
 			$output[ $number ]['status'] = 'unknown';
 			$output[ $number ]['since'] = '';
 		}
+		if ( empty( $output ) ) {
+			if ( 0 === $matched_hosts ) return new WP_Error( 'afc_vendo_netwatch_no_match', 'Netwatch returned ' . count( $rows ) . ' entries, but none match VENDO hosts 10.0.N.251 or 10.3.N.251.' );
+			return new WP_Error( 'afc_vendo_netwatch_disabled', 'Netwatch returned matching VENDO hosts, but all matching entries are disabled.' );
+		}
 		ksort( $output, SORT_NUMERIC );
 		return array_values( $output );
 	}
@@ -243,7 +252,7 @@ final class AFC_Vendo_Sales {
 	public static function ajax_netwatch() {
 		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
 		check_ajax_referer( self::NONCE, 'nonce' );
-		$key = 'afc_vendo_netwatch_v1';
+		$key = 'afc_vendo_netwatch_v2';
 		$items = get_transient( $key );
 		if ( ! is_array( $items ) ) {
 			$items = self::netwatch_rows();
