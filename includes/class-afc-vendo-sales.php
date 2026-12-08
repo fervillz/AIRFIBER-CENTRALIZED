@@ -15,6 +15,7 @@ final class AFC_Vendo_Sales {
 
 	public static function init() {
 		add_action( 'wp_ajax_afc_vendo_sales', array( __CLASS__, 'ajax_sales' ) );
+		add_action( 'wp_ajax_afc_vendo_netwatch', array( __CLASS__, 'ajax_netwatch' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin' ), 55 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend' ), 55 );
 	}
@@ -141,10 +142,10 @@ final class AFC_Vendo_Sales {
 		return 1 === fwrite( $socket, chr( 0 ) );
 	}
 
-	private static function response( $socket ) {
+	private static function response( $socket, $row_limit = 2 ) {
 		$rows = array();
 		$current = array();
-		for ( $n = 0; $n < 160; $n++ ) {
+		for ( $n = 0; $n < max( 160, $row_limit * 12 ); $n++ ) {
 			$word = self::read_word( $socket );
 			if ( false === $word ) return new WP_Error( 'afc_vendo_timeout', 'RouterOS connection timed out or returned an oversized response.' );
 			if ( '' === $word ) {
@@ -154,7 +155,7 @@ final class AFC_Vendo_Sales {
 				}
 				if ( '!re' === $type ) {
 					unset( $current[0] );
-					if ( count( $rows ) >= 2 ) return new WP_Error( 'afc_vendo_duplicate', 'More than one script matched the requested name.' );
+					if ( count( $rows ) >= $row_limit ) return new WP_Error( 'afc_vendo_reply_limit', 'RouterOS returned more Netwatch/script records than the safe response limit.' );
 					$rows[] = $current;
 				}
 				if ( '!done' === $type ) return $rows;
@@ -169,6 +170,87 @@ final class AFC_Vendo_Sales {
 			}
 		}
 		return new WP_Error( 'afc_vendo_reply_limit', 'RouterOS response exceeded the allowed reply size.' );
+	}
+
+
+	/**
+	 * Map only 10.0.<third-octet>.251 netwatch hosts. Other hosts are
+	 * intentionally ignored; they might monitor unrelated equipment.
+	 * Netwatch state is refreshed in one read-only API call.
+	 */
+	private static function netwatch_rows() {
+		$credentials = self::connection();
+		if ( is_wp_error( $credentials ) ) return $credentials;
+		$ssl = 'api-ssl' === $credentials['protocol'];
+		$context = stream_context_create( array( 'ssl' => array(
+			'verify_peer' => $ssl && $credentials['verify_ssl'],
+			'verify_peer_name' => $ssl && $credentials['verify_ssl'],
+		) ) );
+		$socket = @stream_socket_client(
+			( $ssl ? 'tls://' : 'tcp://' ) . self::HOST . ':' . $credentials['port'],
+			$error_no, $error_text, 5, STREAM_CLIENT_CONNECT, $context
+		);
+		if ( ! is_resource( $socket ) ) return new WP_Error( 'afc_vendo_netwatch_connect', 'Cannot reach VENDO core RouterOS Netwatch. Check the API connection.' );
+		stream_set_timeout( $socket, 8 );
+		if ( ! self::sentence( $socket, array( '/login', '=name=' . $credentials['username'], '=password=' . $credentials['password'] ) ) ) {
+			fclose( $socket );
+			return new WP_Error( 'afc_vendo_netwatch_login', 'RouterOS login could not be sent.' );
+		}
+		$login = self::response( $socket );
+		if ( is_wp_error( $login ) ) {
+			fclose( $socket );
+			return $login;
+		}
+		if ( ! self::sentence( $socket, array( '/tool/netwatch/print', '=.proplist=host,status,since,disabled' ) ) ) {
+			fclose( $socket );
+			return new WP_Error( 'afc_vendo_netwatch_read', 'Netwatch request could not be sent.' );
+		}
+		$rows = self::response( $socket, 600 );
+		fclose( $socket );
+		if ( is_wp_error( $rows ) ) return $rows;
+		$output = array();
+		$conflicts = array();
+		foreach ( $rows as $row ) {
+			$host = isset( $row['host'] ) ? (string) $row['host'] : '';
+			if ( ! preg_match( '/^10\.0\.(\d{1,3})\.251$/', $host, $match ) ) continue;
+			$number = (int) $match[1];
+			if ( $number > 255 || ! empty( $row['disabled'] ) && in_array( strtolower( (string) $row['disabled'] ), array( 'true', 'yes', '1' ), true ) ) continue;
+			$status = isset( $row['status'] ) ? strtolower( trim( (string) $row['status'] ) ) : '';
+			if ( ! in_array( $status, array( 'up', 'down' ), true ) ) $status = 'unknown';
+			if ( isset( $output[ $number ] ) ) {
+				$conflicts[ $number ] = true;
+				continue;
+			}
+			$output[ $number ] = array(
+				'number' => $number,
+				'host' => $host,
+				'status' => $status,
+				'since' => isset( $row['since'] ) ? substr( sanitize_text_field( $row['since'] ), 0, 40 ) : '',
+			);
+		}
+		foreach ( array_keys( $conflicts ) as $number ) {
+			$output[ $number ]['status'] = 'unknown';
+			$output[ $number ]['since'] = '';
+		}
+		ksort( $output, SORT_NUMERIC );
+		return array_values( $output );
+	}
+
+	public static function ajax_netwatch() {
+		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
+		check_ajax_referer( self::NONCE, 'nonce' );
+		$key = 'afc_vendo_netwatch_v1';
+		$items = get_transient( $key );
+		if ( ! is_array( $items ) ) {
+			$items = self::netwatch_rows();
+			if ( is_wp_error( $items ) ) wp_send_json_error( array( 'message' => $items->get_error_message() ), 502 );
+			set_transient( $key, $items, self::CACHE_TTL );
+		}
+		wp_send_json_success( array(
+			'items' => $items,
+			'captured_at' => current_time( 'mysql' ),
+			'cache_seconds' => self::CACHE_TTL,
+		) );
 	}
 
 	private static function parse_amount( $source ) {
