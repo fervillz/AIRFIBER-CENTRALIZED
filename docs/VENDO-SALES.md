@@ -29,6 +29,20 @@ Aggregate script names:
 
 These are read, not calculated by summing the individual scripts.
 
+## Netwatch status in Basic VENDO search
+
+A second admin-only, nonce-protected, read-only AJAX endpoint retrieves RouterOS `/tool/netwatch/print` once (rather than one request per Vendo). It shows green **Online** for `up`, red **Offline** for `down`, and **Unknown** when there is no matching monitor. The `Since` field reports the RouterOS Netwatch state timestamp without inventing local time conversions.
+
+- `10.0.41.251` maps to Vendo 41 (third octet).
+- `10.3.32.251` normally maps to Vendo 332 (300 + third octet).
+- **Explicit operator exception:** `10.3.23.251` also maps to Vendo 332, per the supplied inventory.
+- Search `down` or `offline` to list offline Vendos; search `up` or `online` for active monitors.
+- A Netwatch entry in a down state is distinct from a missing monitor; unknown is never automatically labelled offline.
+- Disabled Netwatch entries are excluded, and duplicate mappings are shown as Unknown to avoid false certainty.
+- This is a live snapshot cached for 20 seconds, **not a historical uptime database**. The `Since` field comes directly from Netwatch and may refer to an earlier status change.
+
+The PHP server must have read permission for `/tool/netwatch/print` on the same saved 10.13.88.251 connection. If an exception creates overlapping mappings, reconcile the host records on the router.
+
 ## Period definitions
 
 - Daily source is reset at 00:01, per the existing MikroTik schedule.
