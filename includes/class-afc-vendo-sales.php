@@ -1,0 +1,259 @@
+<?php
+/**
+ * Read-only VENDO sales viewer for Classic Basic Payment.
+ *
+ * Only numeric values from explicitly named MikroTik scripts are exposed.
+ * All RouterOS access happens server-side using a saved BETA connection.
+ */
+defined( 'ABSPATH' ) || exit;
+
+final class AFC_Vendo_Sales {
+	const HOST = '10.13.88.251';
+	const NONCE = 'afc_vendo_sales';
+	const MAX_NUMBER = 999;
+	const CACHE_TTL = 20;
+
+	public static function init() {
+		add_action( 'wp_ajax_afc_vendo_sales', array( __CLASS__, 'ajax_sales' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin' ), 55 );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend' ), 55 );
+	}
+
+	public static function enqueue_admin( $hook ) {
+		if ( 'toplevel_page_airfiber-centralized' !== $hook ) return;
+		self::enqueue();
+	}
+
+	public static function enqueue_frontend() {
+		if ( ! class_exists( 'AFC_Frontend_Page' ) || ! AFC_Frontend_Page::is_app_request() ) return;
+		self::enqueue();
+	}
+
+	private static function enqueue() {
+		if ( ! current_user_can( 'manage_options' ) ) return;
+		wp_enqueue_style( 'afc-vendo-sales', AFC_URL . 'assets/css/vendo-sales.css', array(), AFC_VERSION );
+		wp_enqueue_script( 'afc-vendo-sales', AFC_URL . 'assets/js/vendo-sales.js', array( 'jquery', 'afc-basic-payments' ), AFC_VERSION, true );
+		wp_localize_script( 'afc-vendo-sales', 'afcVendoSales', array(
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( self::NONCE ),
+			'owners' => self::owner_rows(),
+			'host' => self::HOST,
+			'reset' => array( 'daily' => '00:01', 'monthly' => '20th of each month' ),
+		) );
+	}
+
+	private static function owner_rows() {
+		$file = AFC_PATH . 'data/vendo-owners.txt';
+		if ( ! is_readable( $file ) ) return array();
+		$rows = array();
+		$lines = file( $file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES );
+		foreach ( (array) $lines as $line ) {
+			if ( 0 === strpos( trim( $line ), '#' ) ) continue;
+			$parts = explode( '|', $line, 3 );
+			if ( 3 !== count( $parts ) || ! ctype_digit( trim( $parts[0] ) ) ) continue;
+			$number = (int) trim( $parts[0] );
+			if ( $number > self::MAX_NUMBER ) continue;
+			$rows[] = array(
+				'number' => $number,
+				'owner' => sanitize_text_field( trim( $parts[2] ) ),
+				'location' => sanitize_text_field( trim( $parts[1] ) ),
+			);
+		}
+		return $rows;
+	}
+
+	private static function connection() {
+		if ( ! class_exists( '\Airfiber\Next\Connection_Store' ) || ! class_exists( '\Airfiber\Next\Secret_Store' ) ) {
+			return new WP_Error( 'afc_vendo_connections', 'BETA Connections is unavailable. Save a RouterOS connection for ' . self::HOST . ' first.' );
+		}
+		foreach ( \Airfiber\Next\Connection_Store::all() as $record ) {
+			$config = isset( $record['config'] ) && is_array( $record['config'] ) ? $record['config'] : array();
+			$host = isset( $config['host'] ) ? trim( (string) $config['host'] ) : '';
+			if ( self::HOST !== $host || empty( $record['id'] ) ) continue;
+			$user = isset( $config['username'] ) ? trim( (string) $config['username'] ) : '';
+			$password = \Airfiber\Next\Secret_Store::get( $record['id'], 'password', '' );
+			if ( is_wp_error( $password ) ) return $password;
+			if ( '' === $user || '' === (string) $password ) continue;
+			$protocol = isset( $config['protocol'] ) && 'api-ssl' === $config['protocol'] ? 'api-ssl' : 'api';
+			$port = isset( $config['port'] ) ? (int) $config['port'] : 0;
+			if ( $port < 1 || $port > 65535 ) $port = 'api-ssl' === $protocol ? 8729 : 8728;
+			return array(
+				'host' => self::HOST,
+				'username' => $user,
+				'password' => (string) $password,
+				'protocol' => $protocol,
+				'port' => $port,
+				'verify_ssl' => ! empty( $config['verify_ssl'] ) && '0' !== (string) $config['verify_ssl'],
+			);
+		}
+		return new WP_Error( 'afc_vendo_missing_connection', 'Save a MikroTik RouterOS API connection to 10.13.88.251 in BETA → Connections, including a username and password with read access to System → Scripts.' );
+	}
+
+	private static function exact_read( $socket, $size ) {
+		$data = '';
+		if ( $size < 0 || $size > 16384 ) return false;
+		while ( strlen( $data ) < $size && ! feof( $socket ) ) {
+			$part = fread( $socket, $size - strlen( $data ) );
+			if ( false === $part || '' === $part ) return false;
+			$data .= $part;
+		}
+		return strlen( $data ) === $size ? $data : false;
+	}
+
+	private static function read_word( $socket ) {
+		$first = self::exact_read( $socket, 1 );
+		if ( false === $first ) return false;
+		$head = ord( $first );
+		if ( 0 === $head ) return '';
+		if ( $head < 0x80 ) {
+			$size = $head;
+		} elseif ( $head < 0xC0 ) {
+			$x = self::exact_read( $socket, 1 ); if ( false === $x ) return false;
+			$size = ( ( $head & 0x3F ) << 8 ) + ord( $x );
+		} elseif ( $head < 0xE0 ) {
+			$x = self::exact_read( $socket, 2 ); if ( false === $x ) return false;
+			$n = unpack( 'n', $x ); $size = ( ( $head & 0x1F ) << 16 ) + $n[1];
+		} elseif ( $head < 0xF0 ) {
+			$x = self::exact_read( $socket, 3 ); if ( false === $x ) return false;
+			$n = unpack( 'N', chr( $head & 0x0F ) . $x ); $size = $n[1];
+		} else {
+			$x = self::exact_read( $socket, 4 ); if ( false === $x ) return false;
+			$n = unpack( 'N', $x ); $size = $n[1];
+		}
+		return self::exact_read( $socket, $size );
+	}
+
+	private static function sentence( $socket, $words ) {
+		foreach ( $words as $word ) {
+			$length = strlen( $word );
+			if ( $length > 8192 ) return false;
+			if ( $length < 0x80 ) $head = chr( $length );
+			elseif ( $length < 0x4000 ) $head = pack( 'n', $length | 0x8000 );
+			else $head = chr( ( $length >> 16 ) | 0xC0 ) . pack( 'n', $length & 0xFFFF );
+			$bytes = $head . $word;
+			$offset = 0;
+			while ( $offset < strlen( $bytes ) ) {
+				$sent = fwrite( $socket, substr( $bytes, $offset ) );
+				if ( ! is_int( $sent ) || $sent < 1 ) return false;
+				$offset += $sent;
+			}
+		}
+		return 1 === fwrite( $socket, chr( 0 ) );
+	}
+
+	private static function response( $socket ) {
+		$rows = array();
+		$current = array();
+		for ( $n = 0; $n < 160; $n++ ) {
+			$word = self::read_word( $socket );
+			if ( false === $word ) return new WP_Error( 'afc_vendo_timeout', 'RouterOS connection timed out or returned an oversized response.' );
+			if ( '' === $word ) {
+				$type = isset( $current[0] ) ? $current[0] : '';
+				if ( '!trap' === $type || '!fatal' === $type ) {
+					return new WP_Error( 'afc_vendo_trap', isset( $current['message'] ) ? sanitize_text_field( $current['message'] ) : 'RouterOS rejected the request.' );
+				}
+				if ( '!re' === $type ) {
+					unset( $current[0] );
+					if ( count( $rows ) >= 2 ) return new WP_Error( 'afc_vendo_duplicate', 'More than one script matched the requested name.' );
+					$rows[] = $current;
+				}
+				if ( '!done' === $type ) return $rows;
+				$current = array();
+				continue;
+			}
+			if ( '=' === substr( $word, 0, 1 ) ) {
+				$parts = explode( '=', substr( $word, 1 ), 2 );
+				$current[ $parts[0] ] = isset( $parts[1] ) ? $parts[1] : '';
+			} else {
+				$current[] = $word;
+			}
+		}
+		return new WP_Error( 'afc_vendo_reply_limit', 'RouterOS response exceeded the allowed reply size.' );
+	}
+
+	private static function parse_amount( $source ) {
+		$source = trim( (string) $source );
+		// Values are written directly into script Source, never executed.
+		if ( ! preg_match( '/^(?:PHP|₱)?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$/u', $source, $matches ) ) return null;
+		return (float) str_replace( ',', '', $matches[1] );
+	}
+
+	private static function read_scripts( $names ) {
+		$credentials = self::connection();
+		if ( is_wp_error( $credentials ) ) return $credentials;
+		$ssl = 'api-ssl' === $credentials['protocol'];
+		$context = stream_context_create( array( 'ssl' => array(
+			'verify_peer' => $ssl && $credentials['verify_ssl'],
+			'verify_peer_name' => $ssl && $credentials['verify_ssl'],
+		) ) );
+		$target = ( $ssl ? 'tls://' : 'tcp://' ) . self::HOST . ':' . $credentials['port'];
+		$socket = @stream_socket_client( $target, $error_no, $error_text, 5, STREAM_CLIENT_CONNECT, $context );
+		if ( ! is_resource( $socket ) ) return new WP_Error( 'afc_vendo_unreachable', 'Could not connect to 10.13.88.251. Verify the WordPress server can reach the router API port.' );
+		stream_set_timeout( $socket, 7 );
+		if ( ! self::sentence( $socket, array( '/login', '=name=' . $credentials['username'], '=password=' . $credentials['password'] ) ) ) {
+			fclose( $socket ); return new WP_Error( 'afc_vendo_login_write', 'Could not send the RouterOS login.' );
+		}
+		$login = self::response( $socket );
+		if ( is_wp_error( $login ) ) { fclose( $socket ); return $login; }
+		$out = array();
+		foreach ( $names as $name ) {
+			if ( ! self::sentence( $socket, array( '/system/script/print', '=.proplist=name,source', '?name=' . $name ) ) ) {
+				fclose( $socket ); return new WP_Error( 'afc_vendo_read_write', 'RouterOS script request failed.' );
+			}
+			$rows = self::response( $socket );
+			if ( is_wp_error( $rows ) ) { fclose( $socket ); return $rows; }
+			$matched = array_values( array_filter( $rows, function ( $row ) use ( $name ) {
+				return isset( $row['name'] ) && (string) $row['name'] === $name;
+			} ) );
+			$raw = count( $matched ) === 1 && isset( $matched[0]['source'] ) ? (string) $matched[0]['source'] : null;
+			$out[ $name ] = array( 'found' => count( $matched ) === 1, 'amount' => null === $raw ? null : self::parse_amount( $raw ) );
+		}
+		fclose( $socket );
+		return $out;
+	}
+
+	public static function ajax_sales() {
+		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
+		check_ajax_referer( self::NONCE, 'nonce' );
+		$number = isset( $_POST['number'] ) ? trim( (string) wp_unslash( $_POST['number'] ) ) : '';
+		$totals_only = isset( $_POST['totals'] ) && '1' === (string) $_POST['totals'];
+		if ( ! $totals_only && ( ! preg_match( '/^\d{1,3}$/', $number ) || (int) $number > self::MAX_NUMBER ) ) {
+			wp_send_json_error( array( 'message' => 'Enter a Vendo number from 0 to 999.' ), 400 );
+		}
+		$script_number = $totals_only ? null : (int) $number;
+		if ( null !== $script_number && $script_number >= 400 && $script_number <= 499 ) $script_number -= 400;
+		$names = $totals_only
+			? array( 'TotalDailySales', 'TotalMonthlySales' )
+			: array( 'AirFiber - Centralize ' . $script_number . ' - Daily', 'AirFiber - Centralize ' . $script_number . ' - Monthly' );
+		$cache_key = 'afc_vendo_' . md5( implode( '|', $names ) );
+		$data = get_transient( $cache_key );
+		if ( ! is_array( $data ) ) {
+			$data = self::read_scripts( $names );
+			if ( is_wp_error( $data ) ) wp_send_json_error( array( 'message' => $data->get_error_message() ), 502 );
+			set_transient( $cache_key, $data, self::CACHE_TTL );
+		}
+		$result = array(
+			'daily' => $data[ $names[0] ],
+			'monthly' => $data[ $names[1] ],
+			'updated_at' => current_time( 'mysql' ),
+			'period' => array( 'daily_reset' => '00:01', 'monthly_reset_day' => 20 ),
+		);
+		if ( ! $totals_only ) {
+			$result['number'] = (int) $number;
+			$result['script_number'] = $script_number;
+			$owners = self::owner_rows();
+			foreach ( $owners as $entry ) {
+				if ( $entry['number'] === (int) $number ) {
+					$result['owner'] = $entry['owner'];
+					$result['location'] = $entry['location'];
+					break;
+				}
+			}
+			if ( ! isset( $result['owner'] ) ) {
+				$result['owner'] = 'Not mapped';
+				$result['location'] = '';
+			}
+		}
+		wp_send_json_success( $result );
+	}
+}
