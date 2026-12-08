@@ -7,6 +7,9 @@
 	let active = false;
 	let requestId = 0;
 	let current = null;
+	let netwatch = new Map();
+	let netwatchLoaded = false;
+	let netwatchError = '';
 
 	function numberForScript( number ) {
 		const n = Number( number );
@@ -69,7 +72,8 @@
 				'<label class="afc-vendo-search-label" for="afc-vendo-search">Find a Vendo by number, owner, or location</label>' +
 				'<div class="afc-vendo-search-wrap"><span aria-hidden="true">⌕</span><input id="afc-vendo-search" type="search" autocomplete="off" inputmode="search" placeholder="Try 34, 334, 435, or Saldi…" />' +
 				'<button type="button" data-vendo-clear>Clear</button></div>' +
-				'<div class="afc-vendo-hint">4xx numbers map to script xx (435 → 35). Other numbers use their full ID.</div>' +
+				'<div class="afc-vendo-hint">Search <strong>down</strong> for all offline Vendos or <strong>up</strong> for online Vendos. Netwatch Since shows when the current status began.</div>' +
+				'<div class="afc-vendo-netwatch-info" data-vendo-netwatch-info role="status"></div>' +
 				'<div class="afc-vendo-results" data-vendo-results></div>' +
 				'<div class="afc-vendo-reading" data-vendo-reading aria-live="polite"></div>';
 			app.appendChild( panel );
@@ -116,6 +120,7 @@
 		if ( active ) {
 			renderResults( app.querySelector( '#afc-vendo-search' ).value );
 			readTotals();
+			readNetwatch();
 			app.querySelector( '#afc-vendo-search' ).focus( { preventScroll: true } );
 		} else {
 			const input = app.querySelector( '#afc-basic-payment-search' );
@@ -129,6 +134,7 @@
 		if ( ! target ) return;
 		target.replaceChildren();
 		const query = String( text || '' ).trim().toLowerCase();
+		const statusFilter = query === 'down' || query === 'offline' ? 'down' : query === 'up' || query === 'online' ? 'up' : '';
 		if ( ! query ) {
 			const help = document.createElement( 'p' );
 			help.className = 'afc-vendo-empty';
@@ -137,7 +143,7 @@
 			return;
 		}
 		let found = records.filter( function ( item ) {
-			return String( item.number ).includes( query ) ||
+			return statusFilter ? netwatch.has(Number(item.number)) && netwatch.get(Number(item.number)).status === statusFilter : String( item.number ).includes( query ) ||
 				String( item.owner || '' ).toLowerCase().includes( query ) ||
 				String( item.location || '' ).toLowerCase().includes( query );
 		} );
@@ -146,10 +152,30 @@
 			const exactB = String( b.number ) === query ? -1 : 0;
 			return exactA - exactB || a.number - b.number;
 		} );
-		if ( /^\d{1,3}$/.test( query ) && ! found.some( function ( x ) { return String( x.number ) === String( Number( query ) ); } ) ) {
+		if ( statusFilter ) {
+			netwatch.forEach( function ( status, number ) {
+				if ( status.status === statusFilter && ! found.some( function ( item ) { return Number(item.number) === number; } ) ) {
+					found.push( {number: number, owner: 'Not mapped', location: ''} );
+				}
+			} );
+			found.sort( function ( a, b ) { return Number(a.number) - Number(b.number); } );
+		}
+		if ( !statusFilter && /^\d{1,3}$/.test( query ) && ! found.some( function ( x ) { return String( x.number ) === String( Number( query ) ); } ) ) {
 			found.unshift( { number: Number( query ), owner: 'Not mapped', location: '' } );
 		}
-		found.slice( 0, 15 ).forEach( function ( item ) {
+		if (!found.length) {
+			const note = document.createElement('p');
+			note.className = 'afc-vendo-empty';
+			note.textContent = statusFilter && !netwatchLoaded ? 'Loading Netwatch status…' : statusFilter ? 'No matching ' + (statusFilter === 'down' ? 'offline' : 'online') + ' Vendos were reported.' : 'No matching Vendo found.';
+			target.appendChild(note);
+		}
+		if (statusFilter && found.length > 30) {
+			const count = document.createElement('p');
+			count.className = 'afc-vendo-empty';
+			count.textContent = 'Showing first 30 of ' + found.length + ' matching Vendos.';
+			target.appendChild(count);
+		}
+		found.slice( 0, statusFilter ? 30 : 15 ).forEach( function ( item ) {
 			const button = document.createElement( 'button' );
 			button.type = 'button';
 			button.className = 'afc-vendo-result';
@@ -159,7 +185,14 @@
 			name.textContent = '#' + item.number + ' · ' + ( item.owner && item.owner !== '---' ? item.owner : 'Unknown owner' );
 			const info = document.createElement( 'small' );
 			info.textContent = ( item.location ? item.location + ' · ' : '' ) + 'Script #' + numberForScript( item.number );
-			left.append( name, info );
+			const state = netwatch.get(Number(item.number));
+			const badge = document.createElement('span');
+			badge.className = 'afc-vendo-state is-' + (state ? state.status : 'unknown');
+			badge.textContent = !netwatchLoaded ? 'Checking…' : state && state.status === 'up' ? 'Online' : state && state.status === 'down' ? 'Offline' : 'Unknown';
+			const since = document.createElement('small');
+			since.className = 'afc-vendo-since';
+			since.textContent = state && state.since ? 'Since: ' + state.since : '';
+			left.append( name, info, badge, since );
 			const chevron = document.createElement( 'span' );
 			chevron.textContent = '›';
 			button.append( left, chevron );
@@ -171,6 +204,36 @@
 		return $.post( afcVendoSales.ajaxUrl, Object.assign( {
 			action: 'afc_vendo_sales', nonce: afcVendoSales.nonce
 		}, data ) );
+	}
+
+	function readNetwatch() {
+		const panel = document.getElementById('afc-vendo-panel');
+		if (!panel || !active) return;
+		const info = panel.querySelector('[data-vendo-netwatch-info]');
+		if (info) info.textContent = 'Checking Vendo Netwatch status…';
+		$.post(afcVendoSales.ajaxUrl, {action: 'afc_vendo_netwatch', nonce: afcVendoSales.nonce})
+			.done(function (reply) {
+				if (!active) return;
+				if (!reply || !reply.success) {
+					netwatchError = reply && reply.data && reply.data.message || 'Netwatch status unavailable';
+					if (info) info.textContent = netwatchError;
+					return;
+				}
+				netwatch = new Map();
+				(reply.data.items || []).forEach(function (item) {
+					if (Number.isInteger(Number(item.number))) netwatch.set(Number(item.number), item);
+				});
+				netwatchLoaded = true;
+				netwatchError = '';
+				if (info) info.textContent = 'Netwatch · ' + Array.from(netwatch.values()).filter(x=>x.status==='up').length + ' online · ' + Array.from(netwatch.values()).filter(x=>x.status==='down').length + ' offline';
+				renderResults(panel.querySelector('#afc-vendo-search').value);
+			})
+			.fail(function (xhr) {
+				if (!active) return;
+				netwatchError = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Cannot read Netwatch status.';
+				if (info) info.textContent = netwatchError;
+				renderResults(panel.querySelector('#afc-vendo-search').value);
+			});
 	}
 
 	function readTotals() {
@@ -232,7 +295,8 @@
 			const name = document.createElement( 'h3' );
 			name.textContent = 'Vendo #' + number + ' · ' + ( owner && owner.owner && owner.owner !== '---' ? owner.owner : 'Unknown owner' );
 			const detail = document.createElement( 'p' );
-			detail.textContent = ( owner && owner.location ? owner.location + ' · ' : '' ) + 'MikroTik script #' + data.script_number;
+			const state = netwatch.get(Number(number));
+			detail.textContent = ( owner && owner.location ? owner.location + ' · ' : '' ) + 'MikroTik script #' + data.script_number + (state ? ' · ' + (state.status === 'up' ? 'Online' : state.status === 'down' ? 'Offline' : 'Unknown') + (state.since ? ' since ' + state.since : '') : ' · Netwatch status unavailable');
 			heading.append( name, detail );
 			const grid = document.createElement( 'div' );
 			grid.className = 'afc-vendo-sales-grid';
