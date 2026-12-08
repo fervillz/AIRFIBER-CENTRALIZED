@@ -1,0 +1,270 @@
+( function ( $ ) {
+	'use strict';
+
+	if ( ! window.afcVendoSales ) return;
+
+	const records = Array.isArray( afcVendoSales.owners ) ? afcVendoSales.owners : [];
+	let active = false;
+	let requestId = 0;
+	let current = null;
+
+	function numberForScript( number ) {
+		const n = Number( number );
+		return n >= 400 && n <= 499 ? n - 400 : n;
+	}
+
+	function findOwner( number ) {
+		return records.find( function ( row ) { return Number( row.number ) === Number( number ); } ) || null;
+	}
+
+	function formatMoney( amount ) {
+		return null === amount || undefined === amount ? '—' :
+			new Intl.NumberFormat( 'en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 } ).format( Number( amount ) );
+	}
+
+	function statusText( entry ) {
+		if ( ! entry || ! entry.found ) return 'Script not found';
+		if ( null === entry.amount ) return 'Script source is not a plain numeric value';
+		return '';
+	}
+
+	function ensureUI() {
+		const app = document.getElementById( 'afc-basic-payment-app' );
+		const actions = app && app.querySelector( '.afc-ux-basic-actions' );
+		if ( ! app || ! actions ) return false;
+		let button = actions.querySelector( '#afc-vendo-switch' );
+		if ( ! button ) {
+			button = document.createElement( 'button' );
+			button.id = 'afc-vendo-switch';
+			button.type = 'button';
+			button.className = 'afc-vendo-switch';
+			button.textContent = 'VENDO';
+			button.title = 'Search Vendo sales';
+			button.setAttribute( 'aria-pressed', 'false' );
+			const manage = actions.querySelector( '#afc-find-edit-ppp' );
+			if ( manage ) {
+				manage.setAttribute( 'aria-label', 'Manage PPP accounts' );
+				manage.setAttribute( 'title', 'Manage PPP accounts' );
+				actions.insertBefore( button, manage );
+			} else {
+				actions.appendChild( button );
+			}
+			button.addEventListener( 'click', function () { toggleMode( ! active ); } );
+		}
+
+		let panel = app.querySelector( '#afc-vendo-panel' );
+		if ( ! panel ) {
+			panel = document.createElement( 'section' );
+			panel.id = 'afc-vendo-panel';
+			panel.className = 'afc-vendo-panel';
+			panel.hidden = true;
+			panel.innerHTML =
+				'<div class="afc-vendo-heading"><div><h2>VENDO Sales</h2><p>Live numbers from MikroTik 10.13.88.251 · read-only</p></div>' +
+				'<button type="button" class="afc-vendo-back" data-vendo-back>← Payments</button></div>' +
+				'<div class="afc-vendo-totals">' +
+					'<div class="afc-vendo-total"><span>All Vendo · Daily</span><strong data-vendo-total-daily>—</strong><small>Resets at 12:01 AM</small></div>' +
+					'<div class="afc-vendo-total"><span>All Vendo · Monthly</span><strong data-vendo-total-monthly>—</strong><small>Resets on the 20th</small></div>' +
+				'</div>' +
+				'<div class="afc-vendo-totals-info" data-vendo-totals-info role="status"></div>' +
+				'<label class="afc-vendo-search-label" for="afc-vendo-search">Find a Vendo by number, owner, or location</label>' +
+				'<div class="afc-vendo-search-wrap"><span aria-hidden="true">⌕</span><input id="afc-vendo-search" type="search" autocomplete="off" inputmode="search" placeholder="Try 34, 334, 435, or Saldi…" />' +
+				'<button type="button" data-vendo-clear>Clear</button></div>' +
+				'<div class="afc-vendo-hint">4xx numbers map to script xx (435 → 35). Other numbers use their full ID.</div>' +
+				'<div class="afc-vendo-results" data-vendo-results></div>' +
+				'<div class="afc-vendo-reading" data-vendo-reading aria-live="polite"></div>';
+			app.appendChild( panel );
+			panel.querySelector( '[data-vendo-back]' ).addEventListener( 'click', function () { toggleMode( false ); } );
+			panel.querySelector( '[data-vendo-clear]' ).addEventListener( 'click', function () {
+				panel.querySelector( '#afc-vendo-search' ).value = '';
+				panel.querySelector( '#afc-vendo-search' ).focus();
+				panel.querySelector( '[data-vendo-reading]' ).replaceChildren();
+				renderResults( '' );
+			} );
+			panel.querySelector( '#afc-vendo-search' ).addEventListener( 'input', function () {
+				requestId++;
+				renderResults( this.value );
+			} );
+			panel.querySelector( '#afc-vendo-search' ).addEventListener( 'keydown', function ( event ) {
+				if ( 'Enter' === event.key ) {
+					const n = this.value.trim();
+					if ( /^\d{1,3}$/.test( n ) ) {
+						event.preventDefault();
+						readVendo( Number( n ) );
+					}
+				}
+			} );
+			panel.querySelector( '[data-vendo-results]' ).addEventListener( 'click', function ( event ) {
+				const button = event.target.closest( '[data-vendo-number]' );
+				if ( button ) readVendo( Number( button.dataset.vendoNumber ) );
+			} );
+		}
+		return true;
+	}
+
+	function toggleMode( show ) {
+		const app = document.getElementById( 'afc-basic-payment-app' );
+		if ( ! app || ! ensureUI() ) return;
+		active = !! show;
+		if ( ! active ) requestId++;
+		app.classList.toggle( 'is-vendo-mode', active );
+		app.querySelector( '#afc-vendo-panel' ).hidden = ! active;
+		const button = app.querySelector( '#afc-vendo-switch' );
+		if ( button ) {
+			button.classList.toggle( 'is-active', active );
+			button.setAttribute( 'aria-pressed', active ? 'true' : 'false' );
+		}
+		if ( active ) {
+			renderResults( app.querySelector( '#afc-vendo-search' ).value );
+			readTotals();
+			app.querySelector( '#afc-vendo-search' ).focus( { preventScroll: true } );
+		} else {
+			const input = app.querySelector( '#afc-basic-payment-search' );
+			if ( input ) input.focus( { preventScroll: true } );
+		}
+	}
+
+	function renderResults( text ) {
+		const panel = document.getElementById( 'afc-vendo-panel' );
+		const target = panel && panel.querySelector( '[data-vendo-results]' );
+		if ( ! target ) return;
+		target.replaceChildren();
+		const query = String( text || '' ).trim().toLowerCase();
+		if ( ! query ) {
+			const help = document.createElement( 'p' );
+			help.className = 'afc-vendo-empty';
+			help.textContent = 'Enter a Vendo number or search its owner to view sales.';
+			target.appendChild( help );
+			return;
+		}
+		let found = records.filter( function ( item ) {
+			return String( item.number ).includes( query ) ||
+				String( item.owner || '' ).toLowerCase().includes( query ) ||
+				String( item.location || '' ).toLowerCase().includes( query );
+		} );
+		found.sort( function ( a, b ) {
+			const exactA = String( a.number ) === query ? -1 : 0;
+			const exactB = String( b.number ) === query ? -1 : 0;
+			return exactA - exactB || a.number - b.number;
+		} );
+		if ( /^\d{1,3}$/.test( query ) && ! found.some( function ( x ) { return String( x.number ) === String( Number( query ) ); } ) ) {
+			found.unshift( { number: Number( query ), owner: 'Not mapped', location: '' } );
+		}
+		found.slice( 0, 15 ).forEach( function ( item ) {
+			const button = document.createElement( 'button' );
+			button.type = 'button';
+			button.className = 'afc-vendo-result';
+			button.dataset.vendoNumber = String( item.number );
+			const left = document.createElement( 'span' );
+			const name = document.createElement( 'strong' );
+			name.textContent = '#' + item.number + ' · ' + ( item.owner && item.owner !== '---' ? item.owner : 'Unknown owner' );
+			const info = document.createElement( 'small' );
+			info.textContent = ( item.location ? item.location + ' · ' : '' ) + 'Script #' + numberForScript( item.number );
+			left.append( name, info );
+			const chevron = document.createElement( 'span' );
+			chevron.textContent = '›';
+			button.append( left, chevron );
+			target.appendChild( button );
+		} );
+	}
+
+	function apiRequest( data ) {
+		return $.post( afcVendoSales.ajaxUrl, Object.assign( {
+			action: 'afc_vendo_sales', nonce: afcVendoSales.nonce
+		}, data ) );
+	}
+
+	function readTotals() {
+		const panel = document.getElementById( 'afc-vendo-panel' );
+		if ( ! panel || ! active ) return;
+		const info = panel.querySelector( '[data-vendo-totals-info]' );
+		info.textContent = 'Reading total sales…';
+		apiRequest( { totals: 1 } ).done( function ( result ) {
+			if ( ! active ) return;
+			if ( ! result || ! result.success ) {
+				info.textContent = result && result.data && result.data.message || 'Could not read totals.';
+				return;
+			}
+			const data = result.data || {};
+			panel.querySelector( '[data-vendo-total-daily]' ).textContent = formatMoney( data.daily && data.daily.amount );
+			panel.querySelector( '[data-vendo-total-monthly]' ).textContent = formatMoney( data.monthly && data.monthly.amount );
+			info.textContent = [ statusText( data.daily ), statusText( data.monthly ) ].filter( Boolean ).join( ' · ' );
+		} ).fail( function ( xhr ) {
+			if ( ! active ) return;
+			info.textContent = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Cannot reach Vendo core. Check your saved connection.';
+		} );
+	}
+
+	function salesCard( title, data ) {
+		const card = document.createElement( 'div' );
+		card.className = 'afc-vendo-sale-card';
+		const label = document.createElement( 'span' );
+		label.textContent = title;
+		const amount = document.createElement( 'strong' );
+		amount.textContent = formatMoney( data && data.amount );
+		const note = document.createElement( 'small' );
+		note.textContent = statusText( data ) || ( title === 'Daily' ? 'Resets at 12:01 AM' : 'Resets on the 20th' );
+		card.append( label, amount, note );
+		return card;
+	}
+
+	function readVendo( number ) {
+		const panel = document.getElementById( 'afc-vendo-panel' );
+		if ( ! panel || ! active || ! Number.isInteger( number ) || number < 0 || number > 999 ) return;
+		const id = ++requestId;
+		current = number;
+		const target = panel.querySelector( '[data-vendo-reading]' );
+		target.replaceChildren();
+		const loading = document.createElement( 'p' );
+		loading.className = 'afc-vendo-loading';
+		loading.textContent = 'Reading sales for Vendo #' + number + '…';
+		target.appendChild( loading );
+		apiRequest( { number: number } ).done( function ( result ) {
+			if ( id !== requestId || ! active ) return;
+			target.replaceChildren();
+			if ( ! result || ! result.success ) {
+				target.textContent = result && result.data && result.data.message || 'Could not read sales.';
+				return;
+			}
+			const data = result.data || {};
+			const owner = findOwner( number );
+			const heading = document.createElement( 'div' );
+			heading.className = 'afc-vendo-selected-header';
+			const name = document.createElement( 'h3' );
+			name.textContent = 'Vendo #' + number + ' · ' + ( owner && owner.owner && owner.owner !== '---' ? owner.owner : 'Unknown owner' );
+			const detail = document.createElement( 'p' );
+			detail.textContent = ( owner && owner.location ? owner.location + ' · ' : '' ) + 'MikroTik script #' + data.script_number;
+			heading.append( name, detail );
+			const grid = document.createElement( 'div' );
+			grid.className = 'afc-vendo-sales-grid';
+			grid.append( salesCard( 'Daily', data.daily ), salesCard( 'Monthly', data.monthly ) );
+			target.append( heading, grid );
+			if ( number >= 400 && number <= 499 ) {
+				const mapping = document.createElement( 'p' );
+				mapping.className = 'afc-vendo-mapping-note';
+				mapping.textContent = 'VLAN ' + number + ' uses script #' + data.script_number + '. The 4xx owner name is not verified in the supplied directory.';
+				target.appendChild( mapping );
+			}
+			const stamp = document.createElement( 'p' );
+			stamp.className = 'afc-vendo-stamp';
+			stamp.textContent = 'Read-only snapshot · ' + ( data.updated_at || '' ) + ' · Values may be cached for up to 20 seconds.';
+			target.appendChild( stamp );
+		} ).fail( function ( xhr ) {
+			if ( id !== requestId || ! active ) return;
+			target.textContent = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Sales request failed.';
+		} );
+	}
+
+	function boot() {
+		if ( ensureUI() ) return;
+		const observer = new MutationObserver( function () {
+			if ( ensureUI() ) observer.disconnect();
+		} );
+		observer.observe( document.body, { childList: true, subtree: true } );
+		window.setTimeout( function () { observer.disconnect(); }, 15000 );
+	}
+
+	document.addEventListener( 'afc:admin-mode-change', function ( event ) {
+		if ( event.detail && event.detail.mode !== 'basic' && active ) toggleMode( false );
+	} );
+	$( boot );
+}( jQuery ) );
