@@ -6,7 +6,7 @@ The orange **VENDO** button in the Classic Basic Payment toolbar opens a read-on
 
 ## Router setup
 
-1. In **BETA → Connections**, save a MikroTik RouterOS API connection whose **Host** is exactly `10.13.88.251`.
+1. In **BETA → Connections**, save a MikroTik RouterOS API connection whose **Host** is exactly `10.13.88.254`.
 2. Set a dedicated, least-privilege RouterOS username and password with permission to read `/system/script/print`; the plugin reads those credentials from the existing encrypted BETA Secret Store. No credentials are embedded in this module or JavaScript.
 3. Ensure the **WordPress/PHP server** can reach this internal IP on the saved API/API-SSL port. Client browser access to the private IP is not required.
 4. Open Classic Basic Payment and select VENDO. A clear setup error appears if there is no saved connection.
@@ -41,7 +41,7 @@ A second admin-only, nonce-protected, read-only AJAX endpoint retrieves RouterOS
 - Disabled Netwatch entries are excluded, and duplicate mappings are shown as Unknown to avoid false certainty.
 - This is a live snapshot cached for 20 seconds, **not a historical uptime database**. The `Since` field comes directly from Netwatch and may refer to an earlier status change.
 
-The PHP server must have read permission for `/tool/netwatch/print` on the same saved 10.13.88.251 connection. If an exception creates overlapping mappings, reconcile the host records on the router.
+The PHP server must have read permission for `/tool/netwatch/print` on the same saved 10.13.88.254 connection. If an exception creates overlapping mappings, reconcile the host records on the router.
 
 ## Period definitions
 
@@ -64,7 +64,7 @@ The PHP server must have read permission for `/tool/netwatch/print` on the same 
 ## Verification checklist
 
 - Test WordPress administrator access and rejection of non-admin requests.
-- Confirm PHP can reach 10.13.88.251 with the configured API port.
+- Confirm PHP can reach 10.13.88.254 with the configured API port.
 - Verify 34, 334, 435 and 0 values against System → Scripts → Source.
 - Confirm TotalDailySales and TotalMonthlySales scripts exist and are numeric.
 - Confirm Cash/GCash and Manage PPP remain unaffected when toggling VENDO.
