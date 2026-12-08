@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Airfiber - Centralized
  * Description: Customer, billing, payment, installation, notification, and MikroTik management for Airfiber.
- * Version: 2.15.0
+ * Version: 2.15.1
  * Author: Airfiber
  * Text Domain: airfiber-centralized
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'AFC_VERSION', '2.15.0' );
+define( 'AFC_VERSION', '2.15.1' );
 define( 'AFC_FILE', __FILE__ );
 define( 'AFC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AFC_URL', plugin_dir_url( __FILE__ ) );
@@ -59,6 +59,7 @@ require_once AFC_PATH . 'includes/class-afc-collection-print.php';
 require_once AFC_PATH . 'includes/class-afc-admin-mode.php';
 require_once AFC_PATH . 'includes/class-afc-basic-payments.php';
 require_once AFC_PATH . 'includes/class-afc-quick-payments.php';
+require_once AFC_PATH . 'includes/class-afc-vendo-sales.php';
 require_once AFC_PATH . 'includes/class-afc-billing-cycles.php';
 require_once AFC_PATH . 'includes/class-afc-prepaid-service-policy.php';
 require_once AFC_PATH . 'includes/class-afc-advance-payments.php';
@@ -129,6 +130,7 @@ function afc_boot_plugin() {
 	AFC_Comment_Aliases::init();
 	AFC_Area_Manager::init();
 	AFC_Frontend_Page::init();
+	AFC_Vendo_Sales::init();
 	AFC_App_Typography::init();
 	AFC_Integrations::init();
 	AFC_Messenger_Settings::init();
