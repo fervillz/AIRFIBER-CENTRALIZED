@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 final class AFC_Vendo_Sales {
-	const HOST = '10.13.88.251';
+	const HOST = '10.13.88.254';
 	const NONCE = 'afc_vendo_sales';
 	const MAX_NUMBER = 999;
 	const CACHE_TTL = 20;
@@ -87,7 +87,7 @@ final class AFC_Vendo_Sales {
 				'verify_ssl' => ! empty( $config['verify_ssl'] ) && '0' !== (string) $config['verify_ssl'],
 			);
 		}
-		return new WP_Error( 'afc_vendo_missing_connection', 'Save a MikroTik RouterOS API connection to 10.13.88.251 in BETA → Connections, including a username and password with read access to System → Scripts.' );
+		return new WP_Error( 'afc_vendo_missing_connection', 'Save a MikroTik RouterOS API connection to 10.13.88.254 in BETA → Connections, including a username and password with read access to System → Scripts.' );
 	}
 
 	private static function exact_read( $socket, $size ) {
@@ -252,7 +252,7 @@ final class AFC_Vendo_Sales {
 	public static function ajax_netwatch() {
 		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
 		check_ajax_referer( self::NONCE, 'nonce' );
-		$key = 'afc_vendo_netwatch_v2';
+		$key = 'afc_vendo_netwatch_v3';
 		$items = get_transient( $key );
 		if ( ! is_array( $items ) ) {
 			$items = self::netwatch_rows();
@@ -283,7 +283,7 @@ final class AFC_Vendo_Sales {
 		) ) );
 		$target = ( $ssl ? 'tls://' : 'tcp://' ) . self::HOST . ':' . $credentials['port'];
 		$socket = @stream_socket_client( $target, $error_no, $error_text, 5, STREAM_CLIENT_CONNECT, $context );
-		if ( ! is_resource( $socket ) ) return new WP_Error( 'afc_vendo_unreachable', 'Could not connect to 10.13.88.251. Verify the WordPress server can reach the router API port.' );
+		if ( ! is_resource( $socket ) ) return new WP_Error( 'afc_vendo_unreachable', 'Could not connect to 10.13.88.254. Verify the WordPress server can reach the router API port.' );
 		stream_set_timeout( $socket, 7 );
 		if ( ! self::sentence( $socket, array( '/login', '=name=' . $credentials['username'], '=password=' . $credentials['password'] ) ) ) {
 			fclose( $socket ); return new WP_Error( 'afc_vendo_login_write', 'Could not send the RouterOS login.' );
@@ -320,7 +320,7 @@ final class AFC_Vendo_Sales {
 		$names = $totals_only
 			? array( 'TotalDailySales', 'TotalMonthlySales' )
 			: array( 'AirFiber - Centralize ' . $script_number . ' - Daily', 'AirFiber - Centralize ' . $script_number . ' - Monthly' );
-		$cache_key = 'afc_vendo_' . md5( implode( '|', $names ) );
+		$cache_key = 'afc_vendo_' . md5( self::HOST . '|' . implode( '|', $names ) );
 		$data = get_transient( $cache_key );
 		if ( ! is_array( $data ) ) {
 			$data = self::read_scripts( $names );
