@@ -186,7 +186,7 @@
 			button.disabled = false;
 			button.classList.remove( 'is-loading' );
 		} );
-		setMessage( expired ? 'Payment and reconnection are separate. Record the payment first, then reconnect when ready.' : '', 'info' );
+		setMessage( expired ? 'Recording CASH or GCash will automatically reconnect this expired account after successful payment. The Reconnect button remains available.' : '', 'info' );
 
 		if ( ! dialog.open ) {
 			dialog.showModal();
@@ -201,6 +201,7 @@
 			return;
 		}
 
+		let reconnectAfterPayment = false;
 		setMessage( '', '' );
 		setBusy( button, true, 'Recording…' );
 		$.post( afcQuickPayments.ajaxUrl, {
@@ -218,22 +219,23 @@
 			paymentRecorded = true;
 			activeUser.payment_date = response.data.date;
 			activeUser.payment_method = response.data.method;
+			reconnectAfterPayment = isExpired( activeUser );
 			setMessage(
-				isExpired( activeUser )
-					? response.data.message + ' The account remains expired until Reconnect is clicked.'
+				reconnectAfterPayment
+					? response.data.message + ' Reconnecting service…'
 					: response.data.message,
 				'success'
 			);
 			showPageNotice( response.data.message, 'success' );
-			refreshAccountLists();
 			clearBasicSearch();
 
-			if ( isExpired( activeUser ) ) {
+			if ( reconnectAfterPayment ) {
 				const label = button.querySelector( '.afc-button-label' );
 				if ( label ) {
 					label.textContent = 'Recorded ✓';
 				}
 			} else {
+				refreshAccountLists();
 				window.setTimeout( function () {
 					const dialog = document.getElementById( 'afc-quick-payment-dialog' );
 					if ( dialog && dialog.open ) {
@@ -248,10 +250,22 @@
 			setMessage( message, 'danger' );
 		} ).always( function () {
 			setBusy( button, false );
+			// Only a confirmed successful payment can trigger automatic reconnection.
+			// Keep the existing Reconnect button as the manual fallback on failure.
+			if ( reconnectAfterPayment ) {
+				const dialog = document.getElementById( 'afc-quick-payment-dialog' );
+				const reconnectButton = dialog && dialog.querySelector( '.afc-quick-reconnect' );
+				if ( reconnectButton && window.afcPPP ) {
+					reconnectAccount( reconnectButton, true );
+				} else {
+					setMessage( 'Payment recorded, but automatic reconnection is unavailable. Use the Reconnect button to retry.', 'danger' );
+					refreshAccountLists();
+				}
+			}
 		} );
 	}
 
-	function reconnectAccount( button ) {
+	function reconnectAccount( button, afterPayment ) {
 		if ( busy || ! activeUser || ! window.afcPPP ) {
 			return;
 		}
@@ -265,11 +279,12 @@
 			user: activeUser
 		} ).done( function ( response ) {
 			if ( ! response || ! response.success ) {
-				setMessage( response && response.data && response.data.message ? response.data.message : 'The account could not be reconnected.', 'danger' );
+				setMessage( ( afterPayment ? 'Payment recorded, but reconnection failed. ' : '' ) + ( response && response.data && response.data.message ? response.data.message : 'The account could not be reconnected.' ) + ' You can retry using Reconnect.', 'danger' );
+				if ( afterPayment ) refreshAccountLists();
 				return;
 			}
 
-			setMessage( response.data.message || 'Service reconnected.', 'success' );
+			setMessage( ( afterPayment ? 'Payment recorded. ' : '' ) + ( response.data.message || 'Service reconnected.' ), 'success' );
 			showPageNotice( response.data.message || 'Service reconnected.', 'success' );
 			refreshAccountLists();
 			window.setTimeout( function () {
@@ -282,7 +297,8 @@
 			const message = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message
 				? xhr.responseJSON.data.message
 				: 'The reconnect request failed.';
-			setMessage( message, 'danger' );
+			setMessage( ( afterPayment ? 'Payment recorded, but reconnection failed. ' : '' ) + message + ' You can retry using Reconnect.', 'danger' );
+			if ( afterPayment ) refreshAccountLists();
 		} ).always( function () {
 			setBusy( button, false );
 		} );
