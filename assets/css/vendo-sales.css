@@ -68,3 +68,16 @@ body:not(.afc-admin-mode-basic) #afc-vendo-switch{display:none!important}
 .afc-vendo-state.is-unknown{background:#eef1f5;color:#64748b}
 .afc-vendo-result .afc-vendo-since{margin-top:4px;color:#76879b;font-size:11px}
 .afc-vendo-netwatch-info{font-size:12px;color:#61738b}
+
+/* Daily/monthly coin totals displayed without opening each search item. */
+.afc-vendo-result .afc-vendo-row-coins{display:grid;grid-template-columns:repeat(2,minmax(90px,1fr));gap:8px;margin-left:auto;min-width:205px}
+.afc-vendo-result .afc-vendo-row-coin{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding:6px 10px;border-radius:8px;background:#f4f7fb;min-width:0}
+.afc-vendo-result .afc-vendo-row-coin small{font-size:10px;color:#728097;white-space:nowrap}
+.afc-vendo-result .afc-vendo-row-coin strong{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#25364b;font-weight:650}
+.afc-vendo-result>span:first-child{min-width:0;flex:1}
+@media(max-width:600px){
+  .afc-vendo-result{flex-wrap:wrap}
+  .afc-vendo-result .afc-vendo-row-coins{order:3;min-width:100%;margin:4px 0 0;grid-template-columns:1fr 1fr}
+  .afc-vendo-result .afc-vendo-row-coin{align-items:flex-start}
+  .afc-vendo-result>span:last-child{margin-left:auto}
+}
