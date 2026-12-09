@@ -7,6 +7,9 @@
 	let active = false;
 	let requestId = 0;
 	let current = null;
+	const visibleSalesCache = new Map();
+	let salesBatchKey = '';
+	let salesBatchRequest = 0;
 	let netwatch = new Map();
 	let netwatchLoaded = false;
 	let netwatchError = '';
@@ -136,6 +139,7 @@
 		const query = String( text || '' ).trim().toLowerCase();
 		const statusFilter = query === 'down' || query === 'offline' ? 'down' : query === 'up' || query === 'online' ? 'up' : '';
 		if ( ! query ) {
+			salesBatchKey = '';
 			const help = document.createElement( 'p' );
 			help.className = 'afc-vendo-empty';
 			help.textContent = 'Enter a Vendo number or search its owner to view sales.';
@@ -175,7 +179,8 @@
 			count.textContent = 'Showing first 30 of ' + found.length + ' matching Vendos.';
 			target.appendChild(count);
 		}
-		found.slice( 0, statusFilter ? 30 : 15 ).forEach( function ( item ) {
+		const visible = found.slice(0, statusFilter ? 30 : 15);
+		visible.forEach( function ( item ) {
 			const button = document.createElement( 'button' );
 			button.type = 'button';
 			button.className = 'afc-vendo-result';
@@ -193,11 +198,75 @@
 			since.className = 'afc-vendo-since';
 			since.textContent = state && state.since ? 'Since: ' + state.since : '';
 			left.append( name, info, badge, since );
+			const amounts = document.createElement('span');
+			amounts.className = 'afc-vendo-row-coins';
+			const daily = document.createElement('span');
+			const monthly = document.createElement('span');
+			daily.className = 'afc-vendo-row-coin';
+			monthly.className = 'afc-vendo-row-coin';
+			daily.dataset.vendoDaily = String(item.number);
+			monthly.dataset.vendoMonthly = String(item.number);
+			const dailyLabel = document.createElement('small');
+			dailyLabel.textContent = 'Today’s Coins';
+			const monthlyLabel = document.createElement('small');
+			monthlyLabel.textContent = 'Monthly Coins';
+			const dailyValue = document.createElement('strong');
+			const monthlyValue = document.createElement('strong');
+			dailyValue.textContent = 'Loading…';
+			monthlyValue.textContent = 'Loading…';
+			daily.append(dailyLabel, dailyValue);
+			monthly.append(monthlyLabel, monthlyValue);
+			amounts.append(daily,monthly);
 			const chevron = document.createElement( 'span' );
 			chevron.textContent = '›';
-			button.append( left, chevron );
+			button.append( left, amounts, chevron );
 			target.appendChild( button );
 		} );
+		loadVisibleSales(visible.map(function (item) { return Number(item.number); }));
+	}
+
+
+	function paintRowSales(number, item) {
+		const panel = document.getElementById('afc-vendo-panel');
+		if (!panel) return;
+		[['daily','data-vendo-daily'],['monthly','data-vendo-monthly']].forEach(function (part) {
+			const node = panel.querySelector('[' + part[1] + '="' + number + '"] > strong');
+			if (!node) return;
+			const entry = item && item[part[0]];
+			node.textContent = entry && entry.found && entry.amount !== null && entry.amount !== undefined ? formatMoney(entry.amount) : '—';
+			node.title = entry && !entry.found ? 'Sales value not found' : entry && entry.amount === null ? 'Sales value is unavailable' : '';
+		});
+	}
+	function loadVisibleSales(numbers) {
+		if (!numbers.length || !active) return;
+		numbers.forEach(function(number) {
+			if (visibleSalesCache.has(number)) paintRowSales(number, visibleSalesCache.get(number));
+		});
+		const missing = numbers.filter(function(number) { return !visibleSalesCache.has(number); });
+		if (!missing.length) return;
+		const key = missing.join(',');
+		if (salesBatchKey === key) return;
+		salesBatchKey = key;
+		const id = ++salesBatchRequest;
+		$.post(afcVendoSales.ajaxUrl, {
+			action: 'afc_vendo_sales_batch', nonce: afcVendoSales.nonce, numbers: missing
+		}).done(function(response) {
+			if (!response || !response.success) {
+				const panel = document.getElementById('afc-vendo-panel');
+				if (panel) panel.querySelectorAll('.afc-vendo-row-coin strong').forEach(function(el) { if (el.textContent === 'Loading…') el.textContent = 'Unavailable'; });
+				return;
+			}
+			Object.entries(response.data && response.data.items || {}).forEach(function(pair) {
+				visibleSalesCache.set(Number(pair[0]), pair[1]);
+			});
+			if (active) numbers.forEach(function(number) { paintRowSales(number, visibleSalesCache.get(number)); });
+		}).fail(function() {
+			if (!active) return;
+			const panel = document.getElementById('afc-vendo-panel');
+			if (panel) panel.querySelectorAll('.afc-vendo-row-coin strong').forEach(function(el) { if (el.textContent === 'Loading…') el.textContent = 'Unavailable'; });
+		}).always(function() {
+			if (salesBatchRequest === id) salesBatchKey = '';
+		});
 	}
 
 	function apiRequest( data ) {
