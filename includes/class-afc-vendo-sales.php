@@ -15,6 +15,7 @@ final class AFC_Vendo_Sales {
 
 	public static function init() {
 		add_action( 'wp_ajax_afc_vendo_sales', array( __CLASS__, 'ajax_sales' ) );
+		add_action( 'wp_ajax_afc_vendo_sales_batch', array( __CLASS__, 'ajax_sales_batch' ) );
 		add_action( 'wp_ajax_afc_vendo_netwatch', array( __CLASS__, 'ajax_netwatch' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin' ), 55 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend' ), 55 );
@@ -305,6 +306,59 @@ final class AFC_Vendo_Sales {
 		}
 		fclose( $socket );
 		return $out;
+	}
+
+
+	/**
+	 * Fetch up to 30 visible Vendo rows in one AJAX call. All uncached script
+	 * reads reuse the same authenticated RouterOS connection; only numeric
+	 * amounts are returned to the browser.
+	 */
+	public static function ajax_sales_batch() {
+		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
+		check_ajax_referer( self::NONCE, 'nonce' );
+		$raw = isset( $_POST['numbers'] ) ? (array) wp_unslash( $_POST['numbers'] ) : array();
+		if ( ! $raw || count( $raw ) > 30 ) wp_send_json_error( array( 'message' => 'Request 1–30 Vendo numbers.' ), 400 );
+		$numbers = array();
+		foreach ( $raw as $value ) {
+			if ( ! is_scalar( $value ) || ! preg_match( '/^\d{1,3}$/', (string) $value ) || (int) $value > self::MAX_NUMBER ) {
+				wp_send_json_error( array( 'message' => 'Invalid Vendo number.' ), 400 );
+			}
+			$numbers[] = (int) $value;
+		}
+		$numbers = array_values( array_unique( $numbers ) );
+		$pairs = array();
+		$missing_names = array();
+		foreach ( $numbers as $number ) {
+			$script = $number >= 400 && $number <= 499 ? $number - 400 : $number;
+			$names = array( 'AirFiber - Centralize ' . $script . ' - Daily', 'AirFiber - Centralize ' . $script . ' - Monthly' );
+			$cache_key = 'afc_vendo_' . md5( self::HOST . '|' . implode( '|', $names ) );
+			$cached = get_transient( $cache_key );
+			$pairs[ $number ] = array( 'names' => $names, 'key' => $cache_key, 'data' => is_array( $cached ) ? $cached : null );
+			if ( ! is_array( $cached ) ) $missing_names = array_merge( $missing_names, $names );
+		}
+		if ( $missing_names ) {
+			$read = self::read_scripts( array_values( array_unique( $missing_names ) ) );
+			if ( is_wp_error( $read ) ) wp_send_json_error( array( 'message' => $read->get_error_message() ), 502 );
+			foreach ( $pairs as $number => &$pair ) {
+				if ( null !== $pair['data'] ) continue;
+				$pair['data'] = array(
+					$pair['names'][0] => $read[ $pair['names'][0] ],
+					$pair['names'][1] => $read[ $pair['names'][1] ],
+				);
+				set_transient( $pair['key'], $pair['data'], self::CACHE_TTL );
+			}
+			unset( $pair );
+		}
+		$results = array();
+		foreach ( $pairs as $number => $pair ) {
+			$data = $pair['data'];
+			$results[ (string) $number ] = array(
+				'daily' => $data[ $pair['names'][0] ],
+				'monthly' => $data[ $pair['names'][1] ],
+			);
+		}
+		wp_send_json_success( array( 'items' => $results, 'updated_at' => current_time( 'mysql' ) ) );
 	}
 
 	public static function ajax_sales() {
