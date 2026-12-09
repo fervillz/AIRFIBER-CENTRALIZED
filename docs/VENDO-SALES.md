@@ -43,6 +43,12 @@ A second admin-only, nonce-protected, read-only AJAX endpoint retrieves RouterOS
 
 The PHP server must have read permission for `/tool/netwatch/print` on the same saved 10.13.88.254 connection. If an exception creates overlapping mappings, reconcile the host records on the router.
 
+## Search-result coin totals
+
+Each VENDO dropdown result displays **Today's Coins** and **Monthly Coins** alongside the owner/location and Netwatch status. The values come from the existing read-only daily/monthly numeric RouterOS scripts, not new counters or calculations. No click-through is required. The displayed results are requested through one admin-only, nonce-protected AJAX batch call (up to 30 Vendo IDs). All uncached script reads reuse one RouterOS connection, and each two-script pair shares the existing 20-second server cache. The browser cache also expires after 20 seconds.
+
+Missing, nonnumeric, or inaccessible values show an unavailable/blank indicator rather than ₱0. This is a live counter display only, not historical collection or date-range reporting.
+
 ## Period definitions
 
 - Daily source is reset at 00:01, per the existing MikroTik schedule.
