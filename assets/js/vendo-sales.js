@@ -240,9 +240,9 @@
 	function loadVisibleSales(numbers) {
 		if (!numbers.length || !active) return;
 		numbers.forEach(function(number) {
-			if (visibleSalesCache.has(number)) paintRowSales(number, visibleSalesCache.get(number));
+			if (visibleSalesCache.has(number) && Date.now() - visibleSalesCache.get(number).savedAt < 20000) paintRowSales(number, visibleSalesCache.get(number).data);
 		});
-		const missing = numbers.filter(function(number) { return !visibleSalesCache.has(number); });
+		const missing = numbers.filter(function(number) { return !visibleSalesCache.has(number) || Date.now() - visibleSalesCache.get(number).savedAt >= 20000; });
 		if (!missing.length) return;
 		const key = missing.join(',');
 		if (salesBatchKey === key) return;
@@ -257,9 +257,9 @@
 				return;
 			}
 			Object.entries(response.data && response.data.items || {}).forEach(function(pair) {
-				visibleSalesCache.set(Number(pair[0]), pair[1]);
+				visibleSalesCache.set(Number(pair[0]), { data: pair[1], savedAt: Date.now() });
 			});
-			if (active) numbers.forEach(function(number) { paintRowSales(number, visibleSalesCache.get(number)); });
+			if (active) numbers.forEach(function(number) { paintRowSales(number, visibleSalesCache.has(number) ? visibleSalesCache.get(number).data : null); });
 		}).fail(function() {
 			if (!active) return;
 			const panel = document.getElementById('afc-vendo-panel');
