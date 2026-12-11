@@ -65,7 +65,7 @@
 			panel.className = 'afc-vendo-panel';
 			panel.hidden = true;
 			panel.innerHTML =
-				'<div class="afc-vendo-heading"><div><h2>VENDO Sales</h2><p>Live numbers from MikroTik 10.13.88.251 · read-only</p></div>' +
+				'<div class="afc-vendo-heading"><div><h2>VENDO Sales</h2><p>Live numbers from MikroTik <span data-vendo-host></span> · read-only</p></div>' +
 				'<button type="button" class="afc-vendo-back" data-vendo-back>← Payments</button></div>' +
 				'<div class="afc-vendo-totals">' +
 					'<div class="afc-vendo-total"><span>All Vendo · Daily</span><strong data-vendo-total-daily>—</strong><small>Resets at 12:01 AM</small></div>' +
@@ -79,6 +79,7 @@
 				'<div class="afc-vendo-netwatch-info" data-vendo-netwatch-info role="status"></div>' +
 				'<div class="afc-vendo-results" data-vendo-results></div>' +
 				'<div class="afc-vendo-reading" data-vendo-reading aria-live="polite"></div>';
+			panel.querySelector( '[data-vendo-host]' ).textContent = afcVendoSales.host || '';
 			app.appendChild( panel );
 			panel.querySelector( '[data-vendo-back]' ).addEventListener( 'click', function () { toggleMode( false ); } );
 			panel.querySelector( '[data-vendo-clear]' ).addEventListener( 'click', function () {

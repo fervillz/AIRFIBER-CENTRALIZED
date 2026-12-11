@@ -157,7 +157,21 @@ class RouterOS_API_Client {
 		$socket    = @stream_socket_client( $target, $error_number, $error_message, $timeout, STREAM_CLIENT_CONNECT, $stream );
 		if ( ! is_resource( $socket ) ) {
 			$message = $error_message ? sanitize_text_field( $error_message ) : __( 'Connection failed.', 'airfiber-centralized' );
-			return new \WP_Error( 'afcn_routeros_socket', sprintf( __( 'Could not reach the router: %s', 'airfiber-centralized' ), $message ) );
+			$hint = $ssl
+				? __( 'Check the private route, firewall, API-SSL service and TLS certificate settings.', 'airfiber-centralized' )
+				: __( 'Check the private route, firewall and RouterOS API service.', 'airfiber-centralized' );
+			return new \WP_Error(
+				'afcn_routeros_socket',
+				sprintf(
+					/* translators: 1: router host, 2: port, 3: transport, 4: socket error, 5: troubleshooting hint. */
+					__( 'The WordPress server could not connect to %1$s:%2$d (%3$s). Router login has not started. %4$s %5$s', 'airfiber-centralized' ),
+					$host,
+					$context['port'],
+					$ssl ? 'API-SSL' : 'API',
+					$message,
+					$hint
+				)
+			);
 		}
 
 		$seconds      = max( 1, (int) floor( $context['timeout_ms'] / 1000 ) );
