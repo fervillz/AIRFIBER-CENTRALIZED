@@ -33,7 +33,27 @@
   details.id = 'afcn-vendo-history-content';
   const controls = document.createElement('span');
   controls.className = 'afcn-vendo-heading-actions';
+  const offlineButton = document.createElement('button');
+  offlineButton.type = 'button';
+  offlineButton.className = 'afcn-vendo-offline-icon';
+  offlineButton.setAttribute('aria-label','Show offline Vendos');
+  offlineButton.setAttribute('aria-pressed','false');
+  offlineButton.title = 'Show offline Vendos';
+  offlineButton.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c5-4 15-4 20 0M5 12c4-3 10-3 14 0M9 16c2-1.5 4-1.5 6 0M12 20h.01M3 3l18 18"/></svg><span data-offline-count>—</span>';
+  const refreshOffline = () => {
+   const manager = window.afcVendoOffline;
+   const count = manager ? manager.count() : null;
+   const selected = manager && manager.active();
+   offlineButton.querySelector('[data-offline-count]').textContent = count === null ? '—' : String(count);
+   offlineButton.classList.toggle('is-active', !!selected);
+   offlineButton.setAttribute('aria-pressed', selected ? 'true' : 'false');
+   offlineButton.title = count === null ? 'Netwatch status unavailable' : count + ' Vendos offline';
+  };
+  offlineButton.addEventListener('click', () => { if (window.afcVendoOffline) window.afcVendoOffline.toggle(); });
+  window.addEventListener('afc:vendo-offline-change', refreshOffline);
   controls.append(historyButton);
+  controls.append(offlineButton);
+  refreshOffline();
   if (back) controls.append(back);
   if (toolbar) toolbar.append(controls);
   historyButton.addEventListener('click', () => {
