@@ -77,18 +77,15 @@
    const isPartial=!live && (observed<count || Number(combined.flags||0)!==0 || data.stale);
    period.textContent=live?'Current router counters · '+new Date(Number(data.captured_at)*1000).toLocaleString('en-PH',{timeZone:data.timezone||'Asia/Manila'}):selected.name+' · '+selected.from+' to '+selected.to;
    summary.replaceChildren();
-   const totalLabel=live?'All Daily / All Monthly':'Saved sales · All Vendos';
-   const value=live?money(combined.daily)+' / '+money(combined.monthly):observed?money(combined.increase_cents):'—';
-   const block=el('div','afc-vendo-print-total');
-   addText(block,'span','',totalLabel);
-   addText(block,'strong','',value);
-   summary.append(block);
-   if(!live){
-    const coverage=el('div','afc-vendo-print-coverage');
-    addText(coverage,'span','','Days with saved readings');
-    addText(coverage,'strong','',observed+' of '+count);
-    summary.append(coverage);
-   }
+   // Print the same two counter types for Live and saved-history mode.
+   // Historic values are the latest saved snapshots inside this range.
+   [['Daily Sales',live?combined.daily:combined.daily_cents],
+    ['Monthly Sales',live?combined.monthly:combined.monthly_cents]].forEach(([label,value])=>{
+     const block=el('div','afc-vendo-print-total');
+     addText(block,'span','',label);
+     addText(block,'strong','',money(value));
+     summary.append(block);
+    });
    const directory=names();
    const reported=new Map((data.vendos||[]).map(item=>[Number(item.number),item]));
    reported.forEach((_,number)=>{
@@ -98,24 +95,20 @@
    const head=table.tHead,body=table.tBodies[0];
    head.replaceChildren();body.replaceChildren();
    const hr=head.insertRow();
-   (live?['Vendo','Owner / Location','Daily Coins','Monthly Coins']:['Vendo','Owner / Location','Saved Sales','Days Saved','Note']).forEach(label=>{const th=el('th','',label);th.scope='col';hr.append(th);});
+   ['Vendo','Owner / Location','Daily Sales','Monthly Sales'].forEach(label=>{const th=el('th','',label);th.scope='col';hr.append(th);});
    all.forEach(item=>{
     const row=body.insertRow();
     const dataRow=reported.get(item.number);
     const label=item.aliases.slice().sort((a,b)=>a-b).join(' / ');
     const owner=item.owners.join(', ') || 'Unknown owner';
     const location=item.locations.join(', ');
-    const cells=live?
-      [label,owner+(location?' · '+location:''),dataRow?money(dataRow.daily_cents):'—',dataRow?money(dataRow.monthly_cents):'—']:
-      [label,owner+(location?' · '+location:''),dataRow?money(dataRow.increase_cents):'—',
-       dataRow?dataRow.days_recorded+' / '+count:'0 / '+count,
-       !dataRow?'No saved readings':dataRow.days_recorded<count || Number(dataRow.flags||0)?'Partial':'Recorded'];
+    const cells=[label,owner+(location?' · '+location:''),dataRow?money(dataRow.daily_cents):'—',dataRow?money(dataRow.monthly_cents):'—'];
     cells.forEach((value,i)=>{const td=row.insertCell();td.textContent=value;if(i>1)td.className='afc-vendo-print-number';});
    });
    notice.textContent='';
    note.textContent=live?
-    'Live numbers are current MikroTik counters, not historical transactions. Missing or invalid readings are shown as —.':
-    'Saved sales are only increases observed since tracking began. '+(isPartial?'PARTIAL HISTORY: earlier sales or missed readings are not included. ':'')+'Missing days are not zero sales. Opening balances and uncertain router resets are excluded. All Vendos uses the router combined counter, not the sum of the individual rows.';
+    'Current Daily and Monthly counter readings from MikroTik. Missing values display as —.':
+    'Daily and Monthly figures are the latest saved counter readings in the selected dates, not totals added across the whole range. Missing readings display as —.';
    print.disabled=false;
   }
   button.addEventListener('click',()=>{
