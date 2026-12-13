@@ -8,3 +8,14 @@
 .afcn-vh-report table{width:100%;border-collapse:collapse;font-size:13px}.afcn-vh-report th,.afcn-vh-report td{padding:10px;text-align:left;border-bottom:1px solid #edf1f5;vertical-align:top;font-weight:400}
 .afcn-vh-report th{background:#f5f8fb;position:sticky;top:0}.afcn-vh-report td:nth-child(-n+4){white-space:nowrap;font-variant-numeric:tabular-nums}
 .afcn-vh-note{margin-bottom:0}
+
+/* Header chart icon replaces the bulky standalone Sales History bar. */
+.afcn-vendo-heading-actions{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;flex-shrink:0}
+.afcn-vendo-history-icon{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #d5dfeb;border-radius:9px;background:#fff;color:#53677e}
+.afcn-vendo-history-icon:hover,.afcn-vendo-history-icon.is-active{border-color:#d88c24;color:#b5690a;background:#fff8eb}
+.afcn-vendo-history-icon:focus-visible{outline:2px solid #d88c24;outline-offset:3px}
+#afc-vendo-panel .afcn-vendo-history:not([open]){display:none!important}
+#afc-vendo-panel .afcn-vendo-history summary{display:none}
+#afc-vendo-panel .afcn-vendo-history[open]{margin-top:2px}
+#afc-vendo-panel .afcn-vendo-history .afcn-vh-body{padding:15px 16px 16px}
+@media(max-width:480px){.afcn-vendo-heading-actions{gap:5px}.afcn-vendo-history-icon{width:35px;height:35px}}
