@@ -14,6 +14,11 @@ foreach ( array( 'afcn_vendo_capture', 'wp_ajax_afcn_vendo_history', 'wp_ajax_af
 }
 
 
+add_action( 'wp_ajax_afcn_vendo_print', function () {
+	require_once __DIR__ . '/class-vendo-history.php';
+	\Airfiber\Next\Vendo_History::ajax_print();
+} );
+
 /**
  * Per-administrator saved VENDO date ranges; independent of sales history.
  * Saving or deleting a preset never changes historical counter records.
