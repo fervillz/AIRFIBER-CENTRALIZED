@@ -39,6 +39,7 @@ final class AFC_Vendo_Sales {
 		wp_enqueue_style( 'afcn-vendo-history', AFC_URL . 'next/features/vendo-history/history.css', array( 'afc-vendo-sales' ), AFC_VERSION );
 		wp_enqueue_script( 'afcn-vendo-history', AFC_URL . 'next/features/vendo-history/history.js', array( 'afc-vendo-sales' ), AFC_VERSION, true );
 		wp_enqueue_script( 'afcn-vendo-ranges', AFC_URL . 'next/features/vendo-history/ranges.js', array( 'afcn-vendo-history' ), AFC_VERSION, true );
+		wp_enqueue_script( 'afcn-vendo-print', AFC_URL . 'next/features/vendo-history/print.js', array( 'afcn-vendo-ranges' ), AFC_VERSION, true );
 		wp_localize_script( 'afc-vendo-sales', 'afcVendoSales', array(
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( self::NONCE ),
