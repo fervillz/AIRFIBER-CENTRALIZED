@@ -78,3 +78,12 @@ Missing, nonnumeric, or inaccessible values show an unavailable/blank indicator 
 - Run the repository PHP lint and JavaScript syntax checks before production rollout.
 
 **Not yet validated against the live core** because this conversation cannot directly access the private router.
+## Range controls and offline count (2.16.2)
+
+- The VENDO header now includes a Wi-Fi-off icon with the current Netwatch offline count alongside the Sales History chart icon. Clicking toggles the offline-only search filter; clicking again restores normal search. Missing Netwatch records never count as offline.
+- The compact totals strip starts with a **Live Sales** selector. Live mode continues to show the current MikroTik combined Daily and Monthly counters.
+- **1 Month · 15th–14th** shows a report for the current operator billing cycle, calculated from the saved WordPress counter history. It **does not** change the router's own script reset on the 20th.
+- **Custom…** is a permanent selector entry. Admins can add named date presets (From/To), edit via the ⋯ button, and delete them. Presets are stored in each administrator's WordPress user meta `afcn_vendo_saved_ranges`, with nonce and capability protection, no router writes. Up to 30 presets, max 367 days each.
+- Selecting any historical date range changes the summary to **Recorded Sales** and **Coverage**. These figures are derived from `afcn_vendo_history`, not the live router counters. Partial/missing dates and ambiguous reset intervals are disclosed. A missing value is never displayed as a verified zero.
+- The selector intentionally changes the **summary totals**, while per-Vendo search result coins remain the existing live counters.
+
