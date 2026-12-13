@@ -13,6 +13,17 @@
 	let netwatch = new Map();
 	let netwatchLoaded = false;
 	let netwatchError = '';
+	let offlineOnly = false;
+	window.afcVendoOffline = {
+		count: function () { return netwatchLoaded ? Array.from(netwatch.values()).filter(function (v) { return v.status === 'down'; }).length : null; },
+		active: function () { return offlineOnly; },
+		toggle: function () {
+			offlineOnly = !offlineOnly;
+			const field = document.getElementById('afc-vendo-search');
+			if (field) { if (offlineOnly) field.value = ''; renderResults(field.value); }
+			window.dispatchEvent(new CustomEvent('afc:vendo-offline-change'));
+		}
+	};
 
 	function numberForScript( number ) {
 		const n = Number( number );
@@ -136,8 +147,8 @@
 		if ( ! target ) return;
 		target.replaceChildren();
 		const query = String( text || '' ).trim().toLowerCase();
-		const statusFilter = query === 'down' || query === 'offline' ? 'down' : query === 'up' || query === 'online' ? 'up' : '';
-		if ( ! query ) {
+		const statusFilter = offlineOnly ? 'down' : query === 'down' || query === 'offline' ? 'down' : query === 'up' || query === 'online' ? 'up' : '';
+		if ( ! query && !statusFilter ) {
 			salesBatchKey = '';
 			const help = document.createElement( 'p' );
 			help.className = 'afc-vendo-empty';
@@ -146,7 +157,7 @@
 			return;
 		}
 		let found = records.filter( function ( item ) {
-			return statusFilter ? netwatch.has(Number(item.number)) && netwatch.get(Number(item.number)).status === statusFilter : String( item.number ).includes( query ) ||
+			return statusFilter ? netwatch.has(Number(item.number)) && netwatch.get(Number(item.number)).status === statusFilter && ( !offlineOnly || !query || String(item.number).includes(query) || String(item.owner||'').toLowerCase().includes(query) || String(item.location||'').toLowerCase().includes(query) ) : String( item.number ).includes( query ) ||
 				String( item.owner || '' ).toLowerCase().includes( query ) ||
 				String( item.location || '' ).toLowerCase().includes( query );
 		} );
@@ -157,7 +168,7 @@
 		} );
 		if ( statusFilter ) {
 			netwatch.forEach( function ( status, number ) {
-				if ( status.status === statusFilter && ! found.some( function ( item ) { return Number(item.number) === number; } ) ) {
+				if ( status.status === statusFilter && (!offlineOnly || !query || String(number).includes(query)) && ! found.some( function ( item ) { return Number(item.number) === number; } ) ) {
 					found.push( {number: number, owner: 'Not mapped', location: ''} );
 				}
 			} );
@@ -292,6 +303,7 @@
 					if (Number.isInteger(Number(item.number))) netwatch.set(Number(item.number), item);
 				});
 				netwatchLoaded = true;
+				window.dispatchEvent(new CustomEvent('afc:vendo-offline-change'));
 				netwatchError = '';
 				if (info) info.textContent = '';
 				renderResults(panel.querySelector('#afc-vendo-search').value);
