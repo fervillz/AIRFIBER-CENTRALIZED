@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Airfiber - Centralized
  * Description: Customer, billing, payment, installation, notification, and MikroTik management for Airfiber.
- * Version: 2.15.3
+ * Version: 2.16.0
  * Author: Airfiber
  * Text Domain: airfiber-centralized
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'AFC_VERSION', '2.15.3' );
+define( 'AFC_VERSION', '2.16.0' );
 define( 'AFC_FILE', __FILE__ );
 define( 'AFC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AFC_URL', plugin_dir_url( __FILE__ ) );
@@ -203,6 +203,8 @@ function afc_enqueue_olt_refresh_feedback() {
 add_action( 'wp_enqueue_scripts', 'afc_enqueue_olt_refresh_feedback', 1050 );
 
 function afc_activate_plugin() {
+	require_once AFC_PATH . 'next/features/vendo-history/class-vendo-history.php';
+	\Airfiber\Next\Vendo_History::install();
 	AFC_Post_Types::register();
 	AFC_Frontend_Page::activate();
 	AFC_SMS_Center::install();
@@ -219,6 +221,7 @@ function afc_activate_plugin() {
 register_activation_hook( __FILE__, 'afc_activate_plugin' );
 
 function afc_deactivate_plugin() {
+	wp_clear_scheduled_hook( 'afcn_vendo_capture' );
 	AFC_SMS_Payer_Ratings::unschedule();
 	AFC_SMS_PreCutoff::unschedule();
 	AFC_PPP_Manager::unschedule();

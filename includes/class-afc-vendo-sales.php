@@ -12,6 +12,7 @@ final class AFC_Vendo_Sales {
 	const NONCE = 'afc_vendo_sales';
 	const MAX_NUMBER = 999;
 	const CACHE_TTL = 20;
+	private static $capture_deadline = 0;
 
 	public static function init() {
 		add_action( 'wp_ajax_afc_vendo_sales', array( __CLASS__, 'ajax_sales' ) );
@@ -35,12 +36,15 @@ final class AFC_Vendo_Sales {
 		if ( ! current_user_can( 'manage_options' ) ) return;
 		wp_enqueue_style( 'afc-vendo-sales', AFC_URL . 'assets/css/vendo-sales.css', array(), AFC_VERSION );
 		wp_enqueue_script( 'afc-vendo-sales', AFC_URL . 'assets/js/vendo-sales.js', array( 'jquery', 'afc-basic-payments' ), AFC_VERSION, true );
+		wp_enqueue_style( 'afcn-vendo-history', AFC_URL . 'next/features/vendo-history/history.css', array( 'afc-vendo-sales' ), AFC_VERSION );
+		wp_enqueue_script( 'afcn-vendo-history', AFC_URL . 'next/features/vendo-history/history.js', array( 'afc-vendo-sales' ), AFC_VERSION, true );
 		wp_localize_script( 'afc-vendo-sales', 'afcVendoSales', array(
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( self::NONCE ),
 			'owners' => self::owner_rows(),
 			'host' => self::HOST,
-			'reset' => array( 'daily' => '00:01', 'monthly' => '20th of each month' ),
+			'historyToday' => wp_date( 'Y-m-d', null, new DateTimeZone( get_option( 'afcn_vendo_history_timezone', 'Asia/Manila' ) ) ),
+			'reset' => array( 'daily' => 'Router schedule', 'monthly' => 'Router schedule' ),
 		) );
 	}
 
@@ -95,6 +99,11 @@ final class AFC_Vendo_Sales {
 		$data = '';
 		if ( $size < 0 || $size > 16384 ) return false;
 		while ( strlen( $data ) < $size && ! feof( $socket ) ) {
+			if ( self::$capture_deadline ) {
+				$remaining = self::$capture_deadline - microtime( true );
+				if ( $remaining <= 0 ) return false;
+				stream_set_timeout( $socket, (int) $remaining, (int) ( ( $remaining - floor( $remaining ) ) * 1000000 ) );
+			}
 			$part = fread( $socket, $size - strlen( $data ) );
 			if ( false === $part || '' === $part ) return false;
 			$data .= $part;
@@ -274,6 +283,61 @@ final class AFC_Vendo_Sales {
 		return (float) str_replace( ',', '', $matches[1] );
 	}
 
+	/** Bounded collector; discovers counter names, reads only matching sources, never runs scripts. */
+	public static function history_snapshot() {
+		$c = self::connection();
+		if ( is_wp_error( $c ) ) return $c;
+		$ssl = 'api-ssl' === $c['protocol'];
+		$context = stream_context_create( array( 'ssl' => array( 'verify_peer' => $ssl && $c['verify_ssl'], 'verify_peer_name' => $ssl && $c['verify_ssl'] ) ) );
+		$s = @stream_socket_client( ( $ssl ? 'tls://' : 'tcp://' ) . self::HOST . ':' . $c['port'], $errno, $error, 5, STREAM_CLIENT_CONNECT, $context );
+		if ( ! is_resource( $s ) ) return new WP_Error( 'history_connect', 'VENDO API is unreachable; previous history is preserved.' );
+		self::$capture_deadline = microtime( true ) + 25;
+		try {
+			self::sentence( $s, array( '/login', '=name=' . $c['username'], '=password=' . $c['password'] ) );
+			$login = self::response( $s );
+			if ( is_wp_error( $login ) ) return $login;
+			self::sentence( $s, array( '/system/clock/print', '=.proplist=time-zone-name,date,time' ) );
+			$clock = self::response( $s );
+			if ( is_wp_error( $clock ) || empty( $clock[0]['time-zone-name'] ) ) return new WP_Error( 'history_clock', 'Cannot verify router time zone.' );
+			$zone = $clock[0]['time-zone-name'];
+			try {
+				$router_time = new DateTimeImmutable( $clock[0]['date'] . ' ' . $clock[0]['time'], new DateTimeZone( $zone ) );
+			} catch ( Exception $e ) { return new WP_Error( 'history_clock', 'Router clock is invalid.' ); }
+			if ( abs( $router_time->getTimestamp() - time() ) > 120 ) return new WP_Error( 'history_clock', 'Router and server clocks differ by more than two minutes.' );
+			self::sentence( $s, array( '/system/script/print', '=.proplist=name' ) );
+			$inventory = self::response( $s, 2500 );
+			if ( is_wp_error( $inventory ) ) return $inventory;
+			$names = array();
+			foreach ( $inventory as $row ) {
+				$name = isset( $row['name'] ) ? $row['name'] : '';
+				if ( preg_match( '/^AirFiber - Centralize ([0-9]{1,3}) - (Daily|Monthly)$/D', $name ) || in_array( $name, array( 'TotalDailySales', 'TotalMonthlySales' ), true ) ) {
+					if ( isset( $names[$name] ) ) return new WP_Error( 'history_duplicate', 'Duplicate VENDO counter names; capture skipped.' );
+					$names[$name] = true;
+				}
+			}
+			if ( ! $names || count( $names ) > 2002 ) return new WP_Error( 'history_inventory', 'Counter inventory is empty or exceeds the limit.' );
+			$items = array(); $invalid = 0;
+			foreach ( array_chunk( array_keys( $names ), 80 ) as $chunk ) {
+				$words = array( '/system/script/print', '=.proplist=name,source' );
+				foreach ( $chunk as $i => $name ) { $words[] = '?name=' . $name; if ( $i ) $words[] = '?#|'; }
+				if ( ! self::sentence( $s, $words ) ) return new WP_Error( 'history_write', 'Counter read failed.' );
+				$rows = self::response( $s, count( $chunk ) );
+				if ( is_wp_error( $rows ) ) return $rows;
+				foreach ( $rows as $row ) {
+					if ( ! isset( $row['name'], $names[$row['name']] ) ) continue;
+					$name = $row['name'];
+					$amount = isset( $row['source'] ) ? self::parse_amount( $row['source'] ) : null;
+					if ( null === $amount || $amount > 9999999999.99 ) { $invalid++; continue; }
+					if ( preg_match( '/^AirFiber - Centralize ([0-9]{1,3}) - (Daily|Monthly)$/D', $name, $m ) ) { $key = 'script_' . (int) $m[1]; $period = strtolower( $m[2] ); }
+					else { $key = 'total'; $period = 'TotalDailySales' === $name ? 'daily' : 'monthly'; }
+					if ( isset( $items[$key][$period] ) ) return new WP_Error( 'history_duplicate', 'Multiple counter names resolve to the same VENDO source.' );
+					$items[$key][$period] = (int) round( $amount * 100 );
+				}
+			}
+			return array( 'items' => $items, 'timezone' => $zone, 'invalid' => $invalid, 'captured_at' => time() );
+		} finally { fclose( $s ); self::$capture_deadline = 0; }
+	}
+
 	private static function read_scripts( $names ) {
 		$credentials = self::connection();
 		if ( is_wp_error( $credentials ) ) return $credentials;
@@ -385,7 +449,7 @@ final class AFC_Vendo_Sales {
 			'daily' => $data[ $names[0] ],
 			'monthly' => $data[ $names[1] ],
 			'updated_at' => current_time( 'mysql' ),
-			'period' => array( 'daily_reset' => '00:01', 'monthly_reset_day' => 20 ),
+			'period' => array( 'reset_schedule' => 'Router-managed; may differ by counter.' ),
 		);
 		if ( ! $totals_only ) {
 			$result['number'] = (int) $number;

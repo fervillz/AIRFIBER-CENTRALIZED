@@ -15,3 +15,4 @@ require_once AFCN_PATH . 'core/class-mu-module-autoloader.php';
 require_once AFCN_PATH . 'core/class-bootstrap.php';
 
 \Airfiber\Next\Bootstrap::init();
+require_once __DIR__ . '/features/vendo-history/bootstrap.php';

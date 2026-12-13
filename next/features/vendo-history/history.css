@@ -1,0 +1,10 @@
+.afcn-vendo-history{margin-top:18px;border:1px solid #dce4ed;border-radius:12px;background:#fff;color:#25364b}
+.afcn-vendo-history summary{cursor:pointer;padding:14px 16px;font-size:16px}
+.afcn-vh-body{padding:0 16px 16px}.afcn-vh-body p{font-size:13px;line-height:1.6;color:#68788d}
+.afcn-vh-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.afcn-vh-filters label{display:flex;flex-direction:column;gap:5px;font-size:12px;flex:1 1 135px;min-width:0}
+.afcn-vh-filters input,.afcn-vh-filters select,.afcn-vh-filters button{box-sizing:border-box;min-height:40px;border:1px solid #cdd9e6;border-radius:8px;padding:8px;background:#fff;color:#25364b;max-width:100%}
+.afcn-vh-filters button{cursor:pointer}.afcn-vh-filters button:disabled{opacity:.6;cursor:wait}
+.afcn-vh-summary{font-size:14px;line-height:1.7;margin:12px 0}.afcn-vh-report{overflow:auto;max-height:420px}
+.afcn-vh-report table{width:100%;border-collapse:collapse;font-size:13px}.afcn-vh-report th,.afcn-vh-report td{padding:10px;text-align:left;border-bottom:1px solid #edf1f5;vertical-align:top;font-weight:400}
+.afcn-vh-report th{background:#f5f8fb;position:sticky;top:0}.afcn-vh-report td:nth-child(-n+4){white-space:nowrap;font-variant-numeric:tabular-nums}
+.afcn-vh-note{margin-bottom:0}

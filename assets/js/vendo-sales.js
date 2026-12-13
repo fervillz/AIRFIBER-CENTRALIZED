@@ -67,14 +67,14 @@
 			panel.innerHTML =
 				'<div class="afc-vendo-heading"><div><h2>VENDO Sales</h2><p>Live numbers from MikroTik <span data-vendo-host></span> · read-only</p></div>' +
 				'<button type="button" class="afc-vendo-back" data-vendo-back>← Payments</button></div>' +
-				'<div class="afc-vendo-totals">' +
-					'<div class="afc-vendo-total"><span>All Vendo · Daily</span><strong data-vendo-total-daily>—</strong><small>Resets at 12:01 AM</small></div>' +
-					'<div class="afc-vendo-total"><span>All Vendo · Monthly</span><strong data-vendo-total-monthly>—</strong><small>Resets on the 20th</small></div>' +
-				'</div>' +
-				'<div class="afc-vendo-totals-info" data-vendo-totals-info role="status"></div>' +
 				'<label class="afc-vendo-search-label" for="afc-vendo-search">Find a Vendo by number, owner, or location</label>' +
 				'<div class="afc-vendo-search-wrap"><span aria-hidden="true">⌕</span><input id="afc-vendo-search" type="search" autocomplete="off" inputmode="search" placeholder="Try 34, 334, 435, or Saldi…" />' +
 				'<button type="button" data-vendo-clear>Clear</button></div>' +
+				'<div class="afc-vendo-totals" aria-label="All Vendo sales totals">' +
+					'<div class="afc-vendo-total" title="Combined daily counter; resets on the router schedule"><span>All Daily</span><strong data-vendo-total-daily>—</strong></div>' +
+					'<div class="afc-vendo-total" title="Combined monthly counter; not a calendar-month total"><span>All Monthly</span><strong data-vendo-total-monthly>—</strong></div>' +
+					'<span class="afc-vendo-totals-info" data-vendo-totals-info role="status"></span>' +
+				'</div>' +
 				'<div class="afc-vendo-hint">Search <strong>down</strong> for all offline Vendos or <strong>up</strong> for online Vendos. Netwatch Since shows when the current status began.</div>' +
 				'<div class="afc-vendo-netwatch-info" data-vendo-netwatch-info role="status"></div>' +
 				'<div class="afc-vendo-results" data-vendo-results></div>' +
@@ -335,7 +335,7 @@
 		const amount = document.createElement( 'strong' );
 		amount.textContent = formatMoney( data && data.amount );
 		const note = document.createElement( 'small' );
-		note.textContent = statusText( data ) || ( title === 'Daily' ? 'Resets at 12:01 AM' : 'Resets on the 20th' );
+		note.textContent = statusText( data ) || 'Live counter · resets on the router schedule';
 		card.append( label, amount, note );
 		return card;
 	}
