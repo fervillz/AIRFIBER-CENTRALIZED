@@ -229,6 +229,30 @@ final class Vendo_History {
 	public static function ajax_print() {
 		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
 		check_ajax_referer( 'afc_vendo_sales', 'nonce' );
+		$mode = isset( $_POST['mode'] ) && is_scalar( $_POST['mode'] ) ? sanitize_key( wp_unslash( (string) $_POST['mode'] ) ) : 'history';
+		if ( 'live' === $mode ) {
+			if ( ! class_exists( '\\AFC_Vendo_Sales' ) ) wp_send_json_error( array( 'message' => 'VENDO connection is unavailable.' ), 503 );
+			$reading = \AFC_Vendo_Sales::history_snapshot();
+			if ( is_wp_error( $reading ) ) wp_send_json_error( array( 'message' => $reading->get_error_message() ), 502 );
+			$vendos = array();
+			foreach ( $reading['items'] as $key => $values ) {
+				if ( ! preg_match( '/^script_(\d{1,3})$/D', (string) $key, $match ) ) continue;
+				$vendos[] = array(
+					'number' => (int) $match[1],
+					'daily_cents' => isset( $values['daily'] ) ? (int) $values['daily'] : null,
+					'monthly_cents' => isset( $values['monthly'] ) ? (int) $values['monthly'] : null,
+				);
+			}
+			wp_send_json_success( array(
+				'mode' => 'live',
+				'vendos' => $vendos,
+				'total' => isset( $reading['items']['total'] ) ? $reading['items']['total'] : array(),
+				'captured_at' => $reading['captured_at'],
+				'timezone' => $reading['timezone'],
+				'invalid' => $reading['invalid'],
+			) );
+		}
+		if ( 'history' !== $mode ) wp_send_json_error( array( 'message' => 'Invalid print mode.' ), 400 );
 		$setup = self::install();
 		if ( is_wp_error( $setup ) ) wp_send_json_error( array( 'message' => $setup->get_error_message() ), 500 );
 		$from = isset( $_POST['from'] ) && is_scalar( $_POST['from'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['from'] ) ) : '';
