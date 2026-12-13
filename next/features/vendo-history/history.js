@@ -18,6 +18,30 @@
    '<p data-status role="status"></p><div data-summary class="afcn-vh-summary"></div><div data-report class="afcn-vh-report"></div>' +
    '<p class="afcn-vh-note">All Vendos uses the router’s combined counters, not a sum of individual rows. Aliases such as 435 and 35 share one history. Automatic snapshots run every five minutes through WordPress; the computer must stay on, and WordPress needs traffic or a server scheduler.</p></div>';
   panel.appendChild(details);
+  // Use a compact chart icon in the VENDO header instead of an extra
+  // full-width Sales History bar below search results.
+  const toolbar = panel.querySelector('.afc-vendo-heading');
+  const back = toolbar && toolbar.querySelector('[data-vendo-back]');
+  const historyButton = document.createElement('button');
+  historyButton.type = 'button';
+  historyButton.className = 'afcn-vendo-history-icon';
+  historyButton.title = 'Sales history';
+  historyButton.setAttribute('aria-label', 'Sales history');
+  historyButton.setAttribute('aria-controls', 'afcn-vendo-history-content');
+  historyButton.setAttribute('aria-expanded', 'false');
+  historyButton.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 16 4-5 4 3 5-7"/></svg>';
+  details.id = 'afcn-vendo-history-content';
+  const controls = document.createElement('span');
+  controls.className = 'afcn-vendo-heading-actions';
+  controls.append(historyButton);
+  if (back) controls.append(back);
+  if (toolbar) toolbar.append(controls);
+  historyButton.addEventListener('click', () => {
+   details.open = !details.open;
+   historyButton.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+   historyButton.classList.toggle('is-active', details.open);
+   if (details.open) details.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',block:'nearest'});
+  });
   const form = details.querySelector('form');
   const today = cfg.historyToday;
   form.elements.from.value = today.slice(0,7) + '-01'; form.elements.to.value = today;
@@ -61,7 +85,11 @@
     }).fail(xhr => { if (token === serial) status.textContent = error(xhr); });
   }
   form.addEventListener('submit', event => { event.preventDefault(); load(); });
-  details.addEventListener('toggle', () => { if (details.open) load(); });
+  details.addEventListener('toggle', () => {
+   historyButton.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+   historyButton.classList.toggle('is-active', details.open);
+   if (details.open) load();
+  });
   const capture = details.querySelector('[data-capture]');
   capture.addEventListener('click', () => {
    ++serial; capture.disabled = true; status.textContent = 'Saving a fresh router snapshot…';
