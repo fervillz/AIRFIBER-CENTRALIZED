@@ -3,7 +3,7 @@
  * Plugin Name: Airfiber - Centralized
  * Description: Customer, billing, payment, installation, notification, and MikroTik management for Airfiber.
 <<<<<<< HEAD
- * Version: 2.16.0
+ * Version: 2.16.1
 =======
  * Version: 2.15.4
 >>>>>>> e62a380096f74830c76a7d703b7b9b42aa93df02
@@ -14,7 +14,7 @@
 defined( 'ABSPATH' ) || exit;
 
 <<<<<<< HEAD
-define( 'AFC_VERSION', '2.16.0' );
+define( 'AFC_VERSION', '2.16.1' );
 =======
 define( 'AFC_VERSION', '2.15.4' );
 >>>>>>> e62a380096f74830c76a7d703b7b9b42aa93df02
