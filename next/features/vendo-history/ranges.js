@@ -17,6 +17,13 @@
   const next = m===12 ? {y:y+1,m:1} : {y:y,m:m+1};
   return {from: y+'-'+String(m).padStart(2,'0')+'-15',to:next.y+'-'+String(next.m).padStart(2,'0')+'-14'};
  }
+ // Read-only selection contract for the adjacent printer icon.
+ window.afcVendoCurrentPrintRange = function () {
+  if (selected === 'live') return {mode:'live',name:'Live Sales'};
+  if (selected === 'cycle') return Object.assign({mode:'history',name:'1 Month · 15th–14th'},cycle());
+  const saved = ranges.find(item=>item.id===selected);
+  return saved ? {mode:'history',name:saved.name,from:saved.from,to:saved.to} : {mode:'live',name:'Live Sales'};
+ };
  function mount() {
   const panel = document.getElementById('afc-vendo-panel');
   if (!panel) return false;
