@@ -1,0 +1,22 @@
+.afc-collection-root{display:grid;gap:10px;margin:4px 0 0}
+.afc-collection-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.afc-collection-bar button{border:1px solid #d4dfeb;border-radius:9px;background:#fff;color:#334b65;min-height:37px;padding:7px 13px;font-size:12px;cursor:pointer}
+.afc-collection-bar .afc-collection-open{background:#176fbc;color:white;border-color:#176fbc;font-weight:650}
+.afc-collection-content{display:grid;gap:12px;border:1px solid #dbe5ee;border-radius:12px;background:white;padding:16px}
+.afc-collection-content[hidden]{display:none!important}
+.afc-collection-content h4{margin:0;font-size:16px;font-weight:600;color:#25384c}
+.afc-collection-message{color:#546982;font-size:12px;margin:0;line-height:1.5}
+.afc-collection-message.is-error{color:#b42318}
+.afc-collection-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.afc-collection-readings>div{border-radius:9px;background:#f3f6fa;padding:11px;font-weight:600;font-size:13px;color:#2f4258}
+.afc-collection-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.afc-collection-form label{display:grid;gap:5px;color:#5e7086;font-size:12px}
+.afc-collection-form input,.afc-collection-form textarea{background:#fff;color:#25364b;border:1px solid #cfdbe7;border-radius:8px;padding:9px 11px;width:100%;box-sizing:border-box}
+.afc-collection-form label:has(textarea){grid-column:1/-1}
+.afc-collection-difference{font-size:12px;margin:0;color:#40576e}
+.afc-collection-submit{grid-column:1/-1;background:#176fbc;border:0;border-radius:9px;color:white;padding:10px;font-weight:650;cursor:pointer}
+.afc-collection-submit:disabled{opacity:.55;cursor:not-allowed}
+.afc-collection-history{display:grid;gap:8px}
+.afc-collection-history-item{display:grid;gap:4px;padding:9px 11px;border:1px solid #e1e9f1;border-radius:8px;font-size:12px;color:#34465b}
+.afc-collection-history-item small{color:#718296;overflow-wrap:anywhere}
+@media(max-width:540px){.afc-collection-form,.afc-collection-readings{grid-template-columns:1fr}}
