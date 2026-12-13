@@ -1,6 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 // Registration only. No history class, database queries or router access on ordinary requests.
+require_once __DIR__ . '/juanfi-read.php';
 add_filter( 'cron_schedules', function ( $s ) {
 	$s['afcn_vendo_five_minutes'] = array( 'interval' => 300, 'display' => 'VENDO every five minutes' );
 	return $s;
