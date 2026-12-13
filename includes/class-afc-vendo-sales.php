@@ -42,11 +42,14 @@ final class AFC_Vendo_Sales {
 		wp_enqueue_script( 'afcn-vendo-print', AFC_URL . 'next/features/vendo-history/print.js', array( 'afcn-vendo-ranges' ), AFC_VERSION, true );
 		wp_enqueue_script( 'afcn-vendo-collections', AFC_URL . 'next/features/vendo-history/collections.js', array( 'afc-vendo-sales' ), AFC_VERSION, true );
 		wp_enqueue_style( 'afcn-vendo-collections', AFC_URL . 'next/features/vendo-history/collections.css', array( 'afc-vendo-sales' ), AFC_VERSION );
+		wp_enqueue_script( 'afcn-vendo-quick-entry', AFC_URL . 'next/features/vendo-history/quick-entry.js', array( 'afcn-vendo-collections' ), AFC_VERSION, true );
+		wp_enqueue_style( 'afcn-vendo-quick-entry', AFC_URL . 'next/features/vendo-history/quick-entry.css', array( 'afcn-vendo-collections' ), AFC_VERSION );
 		wp_localize_script( 'afc-vendo-sales', 'afcVendoSales', array(
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( self::NONCE ),
 			'owners' => self::owner_rows(),
 			'host' => self::HOST,
+			'currentUser' => wp_get_current_user()->display_name,
 			'historyToday' => wp_date( 'Y-m-d', null, new DateTimeZone( get_option( 'afcn_vendo_history_timezone', 'Asia/Manila' ) ) ),
 			'reset' => array( 'daily' => 'Router schedule', 'monthly' => 'Router schedule' ),
 		) );
