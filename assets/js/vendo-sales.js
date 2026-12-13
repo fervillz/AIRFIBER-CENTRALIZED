@@ -8,6 +8,8 @@
 	let requestId = 0;
 	let current = null;
 	const visibleSalesCache = new Map();
+	const juanfiCache = new Map();
+	let juanfiRequestKey = '';
 	let salesBatchKey = '';
 	let salesBatchRequest = 0;
 	let netwatch = new Map();
@@ -212,27 +214,36 @@
 			amounts.className = 'afc-vendo-row-coins';
 			const daily = document.createElement('span');
 			const monthly = document.createElement('span');
+			const juanfi = document.createElement('span');
 			daily.className = 'afc-vendo-row-coin';
 			monthly.className = 'afc-vendo-row-coin';
+			juanfi.className = 'afc-vendo-row-coin';
+			juanfi.dataset.vendoJuanfi = String(item.number);
 			daily.dataset.vendoDaily = String(item.number);
 			monthly.dataset.vendoMonthly = String(item.number);
 			const dailyLabel = document.createElement('small');
 			dailyLabel.textContent = 'Today’s Coins';
+			const juanfiLabel = document.createElement('small');
+			juanfiLabel.textContent = 'ESP8266 Current';
 			const monthlyLabel = document.createElement('small');
 			monthlyLabel.textContent = 'Monthly Coins';
 			const dailyValue = document.createElement('strong');
 			const monthlyValue = document.createElement('strong');
+			const juanfiValue = document.createElement('strong');
+			juanfiValue.textContent = 'Loading…';
 			dailyValue.textContent = 'Loading…';
 			monthlyValue.textContent = 'Loading…';
 			daily.append(dailyLabel, dailyValue);
 			monthly.append(monthlyLabel, monthlyValue);
-			amounts.append(daily,monthly);
+			juanfi.append(juanfiLabel, juanfiValue);
+			amounts.append(daily,monthly,juanfi);
 			const chevron = document.createElement( 'span' );
 			chevron.textContent = '›';
 			button.append( left, amounts, chevron );
 			target.appendChild( button );
 		} );
 		loadVisibleSales(visible.map(function (item) { return Number(item.number); }));
+		loadJuanfi(visible.map(function (item) { return Number(item.number); }));
 	}
 
 
@@ -277,6 +288,50 @@
 		}).always(function() {
 			if (salesBatchRequest === id) salesBatchKey = '';
 		});
+	}
+
+
+	function paintJuanfi(number, data) {
+		const panel = document.getElementById('afc-vendo-panel');
+		const node = panel && panel.querySelector('[data-vendo-juanfi="' + number + '"] > strong');
+		if (!node) return;
+		node.textContent = data && data.status === 'ok' ? formatMoney(data.current) :
+			data && data.status === 'not_configured' ? 'Not configured' : 'Unavailable';
+		node.title = data && data.status === 'ok' ? 'ESP8266 Current Sales (not reset automatically)' :
+			data && data.status === 'not_configured' ? 'Configure the device X-Token on the WordPress server.' :
+			'ESP8266 could not be reached or authenticated.';
+	}
+	function loadJuanfi(numbers) {
+		if (!numbers.length || !active) return;
+		// Limit private-device polling on owner/location searches. Exact searches show the requested device.
+		const checked = numbers.slice(0, 6);
+		numbers.slice(6).forEach(function (n) { paintJuanfi(n, { status: 'unavailable' }); });
+		checked.forEach(function (n) {
+			const cached = juanfiCache.get(n);
+			if (cached && Date.now() - cached.savedAt < 30000) paintJuanfi(n, cached.data);
+		});
+		const missing = checked.filter(function (n) {
+			const cached = juanfiCache.get(n);
+			return !cached || Date.now() - cached.savedAt >= 30000;
+		});
+		if (!missing.length) return;
+		const key = missing.join(',');
+		if (key === juanfiRequestKey) return;
+		juanfiRequestKey = key;
+		$.post(afcVendoSales.ajaxUrl, {
+			action: 'afc_vendo_juanfi', nonce: afcVendoSales.nonce, numbers: missing
+		}).done(function (reply) {
+			if (!active) return;
+			const items = reply && reply.success && reply.data && reply.data.items || {};
+			missing.forEach(function (n) {
+				const data = items[n] || { status: 'unavailable' };
+				juanfiCache.set(n, { data: data, savedAt: Date.now() });
+				paintJuanfi(n, data);
+			});
+		}).fail(function () {
+			if (!active) return;
+			missing.forEach(function (n) { paintJuanfi(n, { status: 'unavailable' }); });
+		}).always(function () { if (juanfiRequestKey === key) juanfiRequestKey = ''; });
 	}
 
 	function apiRequest( data ) {
