@@ -439,6 +439,9 @@
 			grid.className = 'afc-vendo-sales-grid';
 			grid.append( salesCard( 'Daily', data.daily ), salesCard( 'Monthly', data.monthly ) );
 			target.append( heading, grid );
+			if (window.afcVendoCollections && typeof window.afcVendoCollections.mount === 'function') {
+				window.afcVendoCollections.mount(target, number);
+			}
 			if ( number >= 400 && number <= 499 ) {
 				const mapping = document.createElement( 'p' );
 				mapping.className = 'afc-vendo-mapping-note';
