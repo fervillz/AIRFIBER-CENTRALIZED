@@ -375,6 +375,26 @@ final class AFC_Vendo_Sales {
 	}
 
 
+
+	/**
+	 * Uncached monthly counter for a collection audit. Never executes or resets scripts.
+	 * Returns a decimal peso amount or WP_Error.
+	 */
+	public static function collection_monthly( $number ) {
+		$number = (int) $number;
+		if ( $number < 0 || $number > self::MAX_NUMBER ) {
+			return new WP_Error( 'afc_vendo_number', 'Invalid Vendo number.' );
+		}
+		$script = $number >= 400 && $number <= 499 ? $number - 400 : $number;
+		$name = 'AirFiber - Centralize ' . $script . ' - Monthly';
+		$rows = self::read_scripts( array( $name ) );
+		if ( is_wp_error( $rows ) ) return $rows;
+		if ( empty( $rows[$name]['found'] ) || ! isset( $rows[$name]['amount'] ) || ! is_numeric( $rows[$name]['amount'] ) ) {
+			return new WP_Error( 'afc_vendo_monthly_missing', 'MikroTik monthly counter is unavailable or invalid.' );
+		}
+		return (float) $rows[$name]['amount'];
+	}
+
 	/**
 	 * Fetch up to 30 visible Vendo rows in one AJAX call. All uncached script
 	 * reads reuse the same authenticated RouterOS connection; only numeric
