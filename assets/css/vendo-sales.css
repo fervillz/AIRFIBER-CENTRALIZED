@@ -125,3 +125,33 @@ body:not(.afc-admin-mode-basic) #afc-vendo-switch{display:none!important}
 #afc-vendo-panel{row-gap:10px}
 #afc-vendo-panel .afc-vendo-heading{margin-bottom:0}
 #afc-vendo-panel .afc-vendo-heading p{display:none}
+
+/* VENDO range selector inside the existing low-profile totals strip. */
+#afc-vendo-panel .afc-vendo-range-root{position:relative;margin-right:12px;flex:1 1 195px;min-width:160px;max-width:285px;align-self:center}
+#afc-vendo-panel .afc-vendo-range-trigger{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:36px;padding:7px 11px;border:1px solid #d5dfeb;border-radius:8px;background:#fff;color:#33475f;font-size:12px;font-weight:650;text-align:left;cursor:pointer}
+#afc-vendo-panel .afc-vendo-range-trigger:hover,#afc-vendo-panel .afc-vendo-range-trigger:focus-visible{border-color:#db9b41;outline-color:#db9b41}
+#afc-vendo-panel .afc-vendo-range-menu{position:absolute;top:calc(100% + 5px);left:0;width:min(310px,90vw);padding:5px;background:#fff;border:1px solid #d8e0ea;border-radius:10px;box-shadow:0 14px 32px rgba(17,30,48,.16);z-index:120}
+#afc-vendo-panel .afc-vendo-range-menu[hidden]{display:none!important}
+#afc-vendo-panel .afc-vendo-range-option{display:flex;align-items:center;gap:4px}
+#afc-vendo-panel .afc-vendo-range-select{flex:1;min-width:0;border:0;border-radius:7px;background:transparent;padding:9px 10px;font-size:12px;text-align:left;color:#34455b;cursor:pointer}
+#afc-vendo-panel .afc-vendo-range-select:hover,#afc-vendo-panel .afc-vendo-range-select[aria-current=true]{background:#f3f7fc;color:#1767bf}
+#afc-vendo-panel .afc-vendo-range-ellipsis{opacity:0;flex:0 0 32px;min-height:32px;border:0;border-radius:7px;background:transparent;color:#566c84;font-size:22px;cursor:pointer}
+#afc-vendo-panel .afc-vendo-range-option:hover .afc-vendo-range-ellipsis,#afc-vendo-panel .afc-vendo-range-ellipsis:focus-visible{opacity:1;background:#f3f6fa}
+@media(hover:none){#afc-vendo-panel .afc-vendo-range-ellipsis{opacity:1}}
+#afc-vendo-panel .afc-vendo-range-divider{border-top:1px solid #e7edf3;margin:5px 2px}
+.afc-vendo-range-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;max-width:calc(100vw - 30px);width:440px;border:1px solid #d6e0ea;border-radius:14px;box-shadow:0 20px 65px rgba(18,36,56,.22);padding:0;background:#fff;color:#25364b;z-index:10010}
+.afc-vendo-range-dialog::backdrop{background:rgba(20,33,48,.48)}
+.afc-vendo-range-form{padding:20px;display:grid;gap:15px}
+.afc-vendo-range-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.afc-vendo-range-top h3{margin:0;font-size:20px;font-weight:500}
+.afc-vendo-range-top button{border:1px solid #dae3ec;background:#fff;border-radius:7px;width:30px;height:30px;font-size:21px;cursor:pointer}
+.afc-vendo-range-form label{display:grid;gap:7px;font-size:12px;color:#52667e}
+.afc-vendo-range-form input{box-sizing:border-box;width:100%;height:42px;border:1px solid #cfdbe6;border-radius:8px;padding:8px 10px;background:#fff;color:#25364b;font:inherit}
+.afc-vendo-range-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.afc-vendo-range-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
+.afc-vendo-range-actions button{min-height:36px;border:1px solid #cbd8e5;background:#fff;color:#35465e;border-radius:8px;padding:7px 12px;cursor:pointer}
+.afc-vendo-range-actions [data-modal-save]{background:#206fca;border-color:#206fca;color:#fff}
+.afc-vendo-range-actions [data-modal-delete]{margin-right:auto;color:#b53730}
+.afc-vendo-range-actions [hidden]{display:none}
+.afc-vendo-range-error{color:#b53730;font-size:12px;margin:0}
+@media(max-width:540px){#afc-vendo-panel .afc-vendo-range-root{max-width:none;flex:1 1 100%;margin:0 0 3px}#afc-vendo-panel .afc-vendo-totals .afc-vendo-total{flex:1 1 50%}}
