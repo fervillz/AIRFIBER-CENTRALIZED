@@ -117,3 +117,11 @@ body:not(.afc-admin-mode-basic) #afc-vendo-switch{display:none!important}
  #afc-vendo-panel .afc-vendo-totals .afc-vendo-total + .afc-vendo-total{padding-left:10px}
  #afc-vendo-panel .afc-vendo-totals .afc-vendo-total strong{font-size:17px}
 }
+
+/* Trim excess copy/spacing while retaining an accessible search label. */
+#afc-vendo-panel .afc-vendo-search-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#afc-vendo-panel .afc-vendo-netwatch-info:empty,
+#afc-vendo-panel .afc-vendo-totals-info:empty{display:none!important}
+#afc-vendo-panel{row-gap:10px}
+#afc-vendo-panel .afc-vendo-heading{margin-bottom:0}
+#afc-vendo-panel .afc-vendo-heading p{display:none}
