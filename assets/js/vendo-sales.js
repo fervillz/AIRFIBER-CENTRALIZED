@@ -65,26 +65,19 @@
 			panel.className = 'afc-vendo-panel';
 			panel.hidden = true;
 			panel.innerHTML =
-				'<div class="afc-vendo-heading"><div><h2>VENDO Sales</h2><p>Live numbers from MikroTik <span data-vendo-host></span> · read-only</p></div>' +
+				'<div class="afc-vendo-heading"><div><h2>VENDO Sales</h2></div>' +
 				'<button type="button" class="afc-vendo-back" data-vendo-back>← Payments</button></div>' +
 				'<label class="afc-vendo-search-label" for="afc-vendo-search">Find a Vendo by number, owner, or location</label>' +
 				'<div class="afc-vendo-search-wrap"><span aria-hidden="true">⌕</span><input id="afc-vendo-search" type="search" autocomplete="off" inputmode="search" placeholder="Try 34, 334, 435, or Saldi…" />' +
 				'<button type="button" data-vendo-clear>Clear</button></div>' +
 				'<div class="afc-vendo-totals" aria-label="All Vendo sales totals">' +
-<<<<<<< HEAD
-					'<div class="afc-vendo-total" title="Combined daily counter; resets on the router schedule"><span>All Daily</span><strong data-vendo-total-daily>—</strong></div>' +
-					'<div class="afc-vendo-total" title="Combined monthly counter; not a calendar-month total"><span>All Monthly</span><strong data-vendo-total-monthly>—</strong></div>' +
-=======
-					'<div class="afc-vendo-total" title="Daily count resets at 12:01 AM"><span>All Daily</span><strong data-vendo-total-daily>—</strong></div>' +
-					'<div class="afc-vendo-total" title="Monthly count resets on the 20th"><span>All Monthly</span><strong data-vendo-total-monthly>—</strong></div>' +
->>>>>>> e62a380096f74830c76a7d703b7b9b42aa93df02
-					'<span class="afc-vendo-totals-info" data-vendo-totals-info role="status"></span>' +
+					'<div class="afc-vendo-total" title="Live daily combined counter"><span>All Daily</span><strong data-vendo-total-daily>—</strong></div>' +
+					'<div class="afc-vendo-total" title="Live monthly combined counter"><span>All Monthly</span><strong data-vendo-total-monthly>—</strong></div>' +					'<span class="afc-vendo-totals-info" data-vendo-totals-info role="status"></span>' +
 				'</div>' +
-				'<div class="afc-vendo-hint">Search <strong>down</strong> for all offline Vendos or <strong>up</strong> for online Vendos. Netwatch Since shows when the current status began.</div>' +
+				
 				'<div class="afc-vendo-netwatch-info" data-vendo-netwatch-info role="status"></div>' +
 				'<div class="afc-vendo-results" data-vendo-results></div>' +
 				'<div class="afc-vendo-reading" data-vendo-reading aria-live="polite"></div>';
-			panel.querySelector( '[data-vendo-host]' ).textContent = afcVendoSales.host || '';
 			app.appendChild( panel );
 			panel.querySelector( '[data-vendo-back]' ).addEventListener( 'click', function () { toggleMode( false ); } );
 			panel.querySelector( '[data-vendo-clear]' ).addEventListener( 'click', function () {
@@ -300,7 +293,7 @@
 				});
 				netwatchLoaded = true;
 				netwatchError = '';
-				if (info) info.textContent = 'Netwatch · ' + Array.from(netwatch.values()).filter(x=>x.status==='up').length + ' online · ' + Array.from(netwatch.values()).filter(x=>x.status==='down').length + ' offline';
+				if (info) info.textContent = '';
 				renderResults(panel.querySelector('#afc-vendo-search').value);
 			})
 			.fail(function (xhr) {
