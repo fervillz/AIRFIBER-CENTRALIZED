@@ -316,13 +316,15 @@
 			});
 	}
 
+	window.addEventListener('afc:vendo-show-live', function () { if (active) readTotals(); });
+
 	function readTotals() {
 		const panel = document.getElementById( 'afc-vendo-panel' );
-		if ( ! panel || ! active ) return;
+		if ( ! panel || ! active || (panel.dataset.afcRangeMode && panel.dataset.afcRangeMode !== 'live') ) return;
 		const info = panel.querySelector( '[data-vendo-totals-info]' );
 		info.textContent = 'Reading total sales…';
 		apiRequest( { totals: 1 } ).done( function ( result ) {
-			if ( ! active ) return;
+			if ( ! active || panel.dataset.afcRangeMode === 'history' ) return;
 			if ( ! result || ! result.success ) {
 				info.textContent = result && result.data && result.data.message || 'Could not read totals.';
 				return;
@@ -332,7 +334,7 @@
 			panel.querySelector( '[data-vendo-total-monthly]' ).textContent = formatMoney( data.monthly && data.monthly.amount );
 			info.textContent = [ statusText( data.daily ), statusText( data.monthly ) ].filter( Boolean ).join( ' · ' );
 		} ).fail( function ( xhr ) {
-			if ( ! active ) return;
+			if ( ! active || panel.dataset.afcRangeMode === 'history' ) return;
 			info.textContent = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Cannot reach Vendo core. Check your saved connection.';
 		} );
 	}
