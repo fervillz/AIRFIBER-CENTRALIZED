@@ -87,3 +87,19 @@ Missing, nonnumeric, or inaccessible values show an unavailable/blank indicator 
 - Selecting any historical date range changes the summary to **Recorded Sales** and **Coverage**. These figures are derived from `afcn_vendo_history`, not the live router counters. Partial/missing dates and ambiguous reset intervals are disclosed. A missing value is never displayed as a verified zero.
 - The selector intentionally changes the **summary totals**, while per-Vendo search result coins remain the existing live counters.
 
+
+## Print all VENDO sales (2.16.3)
+
+An icon-only printer button now appears at the **right end of the compact totals/range strip**, separate from the chart icon that opens the on-screen history. Clicking it opens a print-preview dialog for the currently selected dropdown entry:
+
+- **Live Sales** prints current daily and monthly coin counters for all Vendos, fetched once via the existing read-only MikroTik snapshot reader. These are live balances, not historical income.
+- **1 Month (15th–14th)** and saved **Custom** ranges print the current selected period from the **WordPress historical snapshot database**, not the live scripts.
+- Rows include Vendo number, mapped owner and location, numeric sales and any incomplete-coverage markers. Unknown/missing data are printed as em dashes, never as fake zero revenue.
+- Source aliases, including 4xx-to-xx, are grouped by underlying script to prevent double-counting. The combined All Vendos amount always comes from the separately tracked router total counter, **not** the sum of individual Vendo rows.
+- Historic totals are observed increments only, so opening balances, resets and missed collection periods may be missing. The printed footer explicitly warns when the period is incomplete.
+- The print-preview report is one administrator-only nonce-protected AJAX request. The historical mode runs one SQL aggregation query rather than separate requests for each Vendo. It is read-only and does not modify scheduler, router scripts, source values, payment records, or history.
+- The browser's Print button prints only the report preview with A4-friendly table pagination.
+
+Files: `next/features/vendo-history/class-vendo-history.php`, `bootstrap.php`, `ranges.js`, new `print.js`, `history.css`, and `includes/class-afc-vendo-sales.php`.
+
+**Testing:** JavaScript syntax and merge marker checks performed; actual PHP lint and browser rendering still require an environment with repository source and WordPress runtime. Validate live snapshot, saved custom period, no-data partial history, and multi-page printing before production use.
