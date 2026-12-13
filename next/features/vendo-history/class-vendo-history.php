@@ -199,6 +199,25 @@ final class Vendo_History {
 			ARRAY_A
 		);
 		if ( $wpdb->last_error ) return self::fail( 'Could not read saved Vendo sales.' );
+		// Last saved daily/monthly counter values inside the requested period.
+		// These are snapshot readings, not sums of sales across the date range.
+		$latest = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT d.source,d.daily,d.monthly,d.day
+				 FROM $table d
+				 INNER JOIN (
+				   SELECT source, MAX(day) AS newest_day FROM $table
+				   WHERE day BETWEEN %s AND %s AND source LIKE %s GROUP BY source
+				 ) recent ON recent.source=d.source AND recent.newest_day=d.day",
+				$from, $to, 'script\\_%'
+			),
+			ARRAY_A
+		);
+		if ( $wpdb->last_error ) return self::fail( 'Could not read saved counter readings.' );
+		$last_readings = array();
+		foreach ( (array) $latest as $reading ) {
+			$last_readings[ $reading['source'] ] = $reading;
+		}
 		$vendos = array();
 		foreach ( (array) $rows as $row ) {
 			if ( ! preg_match( '/^script_(\d{1,3})$/D', (string) $row['source'], $matches ) ) continue;
@@ -208,13 +227,22 @@ final class Vendo_History {
 				'days_recorded' => (int) $row['days_recorded'],
 				'samples' => (int) $row['samples'],
 				'flags' => (int) $row['flags'],
+				'daily_cents' => isset( $last_readings[ $row['source'] ] ) && null !== $last_readings[ $row['source'] ]['daily'] ? (int) $last_readings[ $row['source'] ]['daily'] : null,
+				'monthly_cents' => isset( $last_readings[ $row['source'] ] ) && null !== $last_readings[ $row['source'] ]['monthly'] ? (int) $last_readings[ $row['source'] ]['monthly'] : null,
 			);
 		}
+		$last_combined = $wpdb->get_row(
+			$wpdb->prepare( "SELECT daily, monthly FROM $table WHERE source=%s AND day BETWEEN %s AND %s ORDER BY day DESC LIMIT 1", 'total', $from, $to ),
+			ARRAY_A
+		);
+		if ( $wpdb->last_error ) return self::fail( 'Could not read saved combined counters.' );
 		return array(
 			'from' => $from,
 			'to' => $to,
 			'days_requested' => $combined['days_requested'],
 			'total' => array(
+				'daily_cents' => $last_combined && null !== $last_combined['daily'] ? (int) $last_combined['daily'] : null,
+				'monthly_cents' => $last_combined && null !== $last_combined['monthly'] ? (int) $last_combined['monthly'] : null,
 				'increase_cents' => $combined['range_cents'],
 				'days_recorded' => $combined['days_recorded'],
 				'flags' => array_reduce( $combined['rows'], function ( $flags, $day ) { return $flags | (int) $day['flags']; }, 0 ),
