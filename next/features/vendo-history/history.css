@@ -19,3 +19,9 @@
 #afc-vendo-panel .afcn-vendo-history[open]{margin-top:2px}
 #afc-vendo-panel .afcn-vendo-history .afcn-vh-body{padding:15px 16px 16px}
 @media(max-width:480px){.afcn-vendo-heading-actions{gap:5px}.afcn-vendo-history-icon{width:35px;height:35px}}
+
+/* Live offline count sits beside Sales History in the existing header. */
+.afcn-vendo-offline-icon{min-width:49px;height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 9px;border:1px solid #d5dfeb;border-radius:9px;background:#fff;color:#596e84;cursor:pointer;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.afcn-vendo-offline-icon:hover,.afcn-vendo-offline-icon.is-active{border-color:#de7973;background:#fff3f2;color:#bf3c36}
+.afcn-vendo-offline-icon:focus-visible{outline:2px solid #d88c24;outline-offset:2px}
+@media(max-width:480px){.afcn-vendo-offline-icon{height:35px;min-width:43px;padding:0 7px}}
