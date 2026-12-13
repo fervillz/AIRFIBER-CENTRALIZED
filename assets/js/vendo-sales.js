@@ -71,8 +71,13 @@
 				'<div class="afc-vendo-search-wrap"><span aria-hidden="true">⌕</span><input id="afc-vendo-search" type="search" autocomplete="off" inputmode="search" placeholder="Try 34, 334, 435, or Saldi…" />' +
 				'<button type="button" data-vendo-clear>Clear</button></div>' +
 				'<div class="afc-vendo-totals" aria-label="All Vendo sales totals">' +
+<<<<<<< HEAD
 					'<div class="afc-vendo-total" title="Combined daily counter; resets on the router schedule"><span>All Daily</span><strong data-vendo-total-daily>—</strong></div>' +
 					'<div class="afc-vendo-total" title="Combined monthly counter; not a calendar-month total"><span>All Monthly</span><strong data-vendo-total-monthly>—</strong></div>' +
+=======
+					'<div class="afc-vendo-total" title="Daily count resets at 12:01 AM"><span>All Daily</span><strong data-vendo-total-daily>—</strong></div>' +
+					'<div class="afc-vendo-total" title="Monthly count resets on the 20th"><span>All Monthly</span><strong data-vendo-total-monthly>—</strong></div>' +
+>>>>>>> e62a380096f74830c76a7d703b7b9b42aa93df02
 					'<span class="afc-vendo-totals-info" data-vendo-totals-info role="status"></span>' +
 				'</div>' +
 				'<div class="afc-vendo-hint">Search <strong>down</strong> for all offline Vendos or <strong>up</strong> for online Vendos. Netwatch Since shows when the current status began.</div>' +
