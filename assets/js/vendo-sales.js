@@ -298,7 +298,7 @@
 		node.textContent = data && data.status === 'ok' ? formatMoney(data.current) :
 			data && data.status === 'not_configured' ? 'Not configured' : 'Unavailable';
 		node.title = data && data.status === 'ok' ? 'ESP8266 Current Sales (not reset automatically)' :
-			data && data.status === 'not_configured' ? 'Configure the device X-Token on the WordPress server.' :
+			data && data.status === 'not_configured' ? 'Configure shared JuanFi login in wp-config.php.' :
 			'ESP8266 could not be reached or authenticated.';
 	}
 	function loadJuanfi(numbers) {
