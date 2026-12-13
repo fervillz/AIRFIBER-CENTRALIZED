@@ -25,3 +25,53 @@
 .afcn-vendo-offline-icon:hover,.afcn-vendo-offline-icon.is-active{border-color:#de7973;background:#fff3f2;color:#bf3c36}
 .afcn-vendo-offline-icon:focus-visible{outline:2px solid #d88c24;outline-offset:2px}
 @media(max-width:480px){.afcn-vendo-offline-icon{height:35px;min-width:43px;padding:0 7px}}
+
+/* Print icon is part of the compact selected-range totals line. */
+#afc-vendo-panel .afc-vendo-print-button{width:36px;height:36px;min-width:36px;display:inline-flex;align-items:center;justify-content:center;margin-left:auto;border:1px solid #d2dce7;border-radius:8px;background:#fff;color:#52677e;cursor:pointer}
+#afc-vendo-panel .afc-vendo-print-button:hover{border-color:#cc8c2b;color:#b86c0d;background:#fff9ee}
+#afc-vendo-panel .afc-vendo-print-button:focus-visible{outline:2px solid #d88c24;outline-offset:2px}
+.afc-vendo-print-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;width:min(980px,calc(100vw - 28px));height:min(86vh,850px);max-width:none;max-height:none;overflow:hidden;border:1px solid #d6e0ea;border-radius:14px;padding:0;background:#fff;color:#26364b;box-shadow:0 25px 70px rgba(15,32,53,.3);z-index:11000}
+.afc-vendo-print-dialog::backdrop{background:rgba(20,33,48,.50)}
+.afc-vendo-print-shell{height:100%;display:flex;flex-direction:column}
+.afc-vendo-print-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 17px;border-bottom:1px solid #e1e9f1;background:#f9fbfd;flex:none}
+.afc-vendo-print-actions>strong{font-size:15px;font-weight:600}
+.afc-vendo-print-action-buttons{display:flex;gap:8px}
+.afc-vendo-print-actions button{border:1px solid #cfd9e5;border-radius:8px;background:#fff;color:#42566d;padding:8px 16px;cursor:pointer}
+.afc-vendo-print-actions button[data-vendo-confirm-print]{background:#2072ca;color:white;border-color:#2072ca}
+.afc-vendo-print-actions button:disabled{opacity:.45;cursor:not-allowed}
+.afc-vendo-print-content{padding:20px 23px;overflow:auto;min-height:0;flex:1}
+.afc-vendo-print-content h2{font-size:23px;font-weight:600;margin:0 0 4px}
+.afc-vendo-print-period{color:#62758d;font-size:12px;margin:0 0 16px}
+.afc-vendo-print-summary{display:flex;gap:13px;flex-wrap:wrap;margin-bottom:14px}
+.afc-vendo-print-summary>div{display:grid;gap:5px;padding:10px 15px;border:1px solid #dfe6ed;border-radius:9px;min-width:170px;background:#f7f9fc}
+.afc-vendo-print-summary span{color:#718096;font-size:11px}
+.afc-vendo-print-summary strong{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.afc-vendo-print-content [data-vendo-print-message]{color:#9b5224;font-size:12px}
+.afc-vendo-print-table-wrap{overflow-x:auto}
+.afc-vendo-print-dialog table{border-collapse:collapse;width:100%;font-size:12px;line-height:1.4}
+.afc-vendo-print-dialog thead{background:#f2f6fa}
+.afc-vendo-print-dialog th,.afc-vendo-print-dialog td{text-align:left;padding:9px 8px;border-bottom:1px solid #e5ebf1;vertical-align:top}
+.afc-vendo-print-dialog th{font-weight:600;color:#506176}
+.afc-vendo-print-dialog td:first-child{white-space:nowrap;font-weight:600}
+.afc-vendo-print-number{text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.afc-vendo-print-note{font-size:11px;line-height:1.6;color:#82552c;background:#fffbf2;padding:10px;border-radius:7px;margin-top:16px}
+@media(max-width:560px){
+ .afc-vendo-print-content{padding:15px 12px}
+ .afc-vendo-print-dialog th,.afc-vendo-print-dialog td{padding:7px 5px;font-size:11px}
+ .afc-vendo-print-dialog{width:calc(100vw - 16px)}
+}
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ body *{visibility:hidden!important}
+ .afc-vendo-print-dialog,.afc-vendo-print-dialog *{visibility:visible!important}
+ .afc-vendo-print-dialog{display:block!important;position:absolute!important;top:0!important;left:0!important;transform:none!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important;background:#fff!important;color:#111!important}
+ .afc-vendo-print-shell{display:block!important;height:auto!important;overflow:visible!important}
+ .afc-vendo-print-actions{display:none!important}
+ .afc-vendo-print-content{display:block!important;padding:0!important;overflow:visible!important;height:auto!important}
+ .afc-vendo-print-dialog table{font-size:9pt!important}
+ .afc-vendo-print-dialog thead{display:table-header-group}
+ .afc-vendo-print-dialog tr{break-inside:avoid;page-break-inside:avoid}
+ .afc-vendo-print-dialog th,.afc-vendo-print-dialog td{padding:5px 7px!important}
+ .afc-vendo-print-summary>div{background:#fff!important}
+ .afc-vendo-print-note{background:#fff!important;border:1px solid #aaa}
+}
