@@ -155,3 +155,14 @@ body:not(.afc-admin-mode-basic) #afc-vendo-switch{display:none!important}
 .afc-vendo-range-actions [hidden]{display:none}
 .afc-vendo-range-error{color:#b53730;font-size:12px;margin:0}
 @media(max-width:540px){#afc-vendo-panel .afc-vendo-range-root{max-width:none;flex:1 1 100%;margin:0 0 3px}#afc-vendo-panel .afc-vendo-totals .afc-vendo-total{flex:1 1 50%}}
+
+/* Three independently sourced readings: MikroTik daily/monthly and JuanFi Current Sales. */
+.afc-vendo-result .afc-vendo-row-coins{grid-template-columns:repeat(3,minmax(88px,1fr));min-width:300px}
+.afc-vendo-result [data-vendo-juanfi] strong{font-size:13px}
+@media(max-width:700px){
+ .afc-vendo-result{flex-wrap:wrap}
+ .afc-vendo-result .afc-vendo-row-coins{order:3;min-width:100%;margin:4px 0 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .afc-vendo-result .afc-vendo-row-coin{align-items:flex-start;padding:6px}
+ .afc-vendo-result .afc-vendo-row-coin small{white-space:normal}
+ .afc-vendo-result .afc-vendo-row-coin strong{white-space:normal;overflow-wrap:anywhere}
+}
