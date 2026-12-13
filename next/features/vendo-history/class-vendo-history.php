@@ -177,6 +177,67 @@ final class Vendo_History {
 		return array( 'rows' => array_values( $out ), 'range_cents' => $total, 'all_time_cents' => (int) ( $all['amount'] ?? 0 ), 'first_day' => $all['first_day'] ?? null, 'days_recorded' => count( $rows ), 'days_requested' => (int) round( ( strtotime( $to ) - strtotime( $from ) ) / DAY_IN_SECONDS ) + 1, 'source' => $source, 'timezone' => get_option( 'afcn_vendo_history_timezone', 'Asia/Manila' ), 'status' => $status, 'stale' => ! $last || time() - $last > 900, 'next_capture' => wp_next_scheduled( 'afcn_vendo_capture' ) );
 	}
 
+
+	/**
+	 * One grouped SQL query for all saved VENDO sources in the selected range.
+	 * Do not add per-Vendo sums to derive All Vendos: the router's combined
+	 * counter has its own source and 4xx aliases share script_N history.
+	 */
+	public static function print_report( $from, $to ) {
+		global $wpdb;
+		$combined = self::report( 'total', $from, $to, 'day' );
+		if ( is_wp_error( $combined ) ) return $combined;
+		$table = self::table( 'days' );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT source, SUM(increase_cents) AS increase_cents, COUNT(DISTINCT day) AS days_recorded, SUM(samples) AS samples, BIT_OR(flags) AS flags
+				 FROM $table
+				 WHERE day BETWEEN %s AND %s AND source LIKE %s
+				 GROUP BY source ORDER BY source LIMIT 1000",
+				$from, $to, 'script\_%'
+			),
+			ARRAY_A
+		);
+		if ( $wpdb->last_error ) return self::fail( 'Could not read saved Vendo sales.' );
+		$vendos = array();
+		foreach ( (array) $rows as $row ) {
+			if ( ! preg_match( '/^script_(\d{1,3})$/D', (string) $row['source'], $matches ) ) continue;
+			$vendos[] = array(
+				'number' => (int) $matches[1],
+				'increase_cents' => (int) $row['increase_cents'],
+				'days_recorded' => (int) $row['days_recorded'],
+				'samples' => (int) $row['samples'],
+				'flags' => (int) $row['flags'],
+			);
+		}
+		return array(
+			'from' => $from,
+			'to' => $to,
+			'days_requested' => $combined['days_requested'],
+			'total' => array(
+				'increase_cents' => $combined['range_cents'],
+				'days_recorded' => $combined['days_recorded'],
+				'flags' => array_reduce( $combined['rows'], function ( $flags, $day ) { return $flags | (int) $day['flags']; }, 0 ),
+			),
+			'vendos' => $vendos,
+			'timezone' => $combined['timezone'],
+			'generated_at' => current_time( 'mysql' ),
+			'stale' => $combined['stale'],
+		);
+	}
+
+	public static function ajax_print() {
+		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
+		check_ajax_referer( 'afc_vendo_sales', 'nonce' );
+		$setup = self::install();
+		if ( is_wp_error( $setup ) ) wp_send_json_error( array( 'message' => $setup->get_error_message() ), 500 );
+		$from = isset( $_POST['from'] ) && is_scalar( $_POST['from'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['from'] ) ) : '';
+		$to = isset( $_POST['to'] ) && is_scalar( $_POST['to'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['to'] ) ) : '';
+		$result = self::print_report( $from, $to );
+		if ( is_wp_error( $result ) ) wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 );
+		wp_send_json_success( $result );
+	}
+
 	public static function ajax( $capture = false ) {
 		if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
 		check_ajax_referer( 'afc_vendo_sales', 'nonce' );
