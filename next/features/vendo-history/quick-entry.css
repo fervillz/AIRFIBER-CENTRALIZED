@@ -19,3 +19,11 @@
 .afcn-quick-retry{border:1px solid #d5dfeb;background:#fff;color:#415f78;border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
 .afcn-quick-note{font-size:11px;line-height:1.4;color:#9c5b12;margin:0}
 @media(max-width:540px){.afcn-quick-top{grid-template-columns:1fr}.afc-vendo-heading .afcn-quick-toggle{margin-left:0}}
+
+.afcn-quick-sheet-connect{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid #d9e3ed;border-radius:9px;background:#f7fafc}
+.afcn-quick-sheet-connect input{flex:1 1 230px;min-width:0;min-height:35px;padding:6px 10px;border:1px solid #c7d5e1;border-radius:7px;font-size:12px;color:#27374b}
+.afcn-quick-sheet-connect button{background:#237bc4;color:white;border:0;border-radius:7px;min-height:35px;padding:7px 12px;font-size:12px;font-weight:650;cursor:pointer}
+.afcn-quick-sheet-connect button:disabled{opacity:.5}
+.afcn-quick-sheet-connect small{flex:1 1 100%;font-size:11px;color:#516e82}
+.afcn-quick-status.is-synced{color:#117e54}
+.afcn-quick-status.is-sheet_error{color:#b42318}
