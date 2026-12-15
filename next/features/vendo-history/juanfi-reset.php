@@ -76,6 +76,9 @@ function afcn_vendo_reset_collection( $collection_id ) {
     $sheet_tab = isset( $sheet['tab'] ) ? (string) $sheet['tab'] : '';
     $sheet_row = isset( $sheet['row'] ) ? (int) $sheet['row'] : 0;
     $sheet_id = afcn_vendo_sheet_id();
+    if ( ! isset( $sheet['sheet_id'] ) || ! hash_equals( (string) $sheet['sheet_id'], (string) $sheet_id ) ) {
+        return new WP_Error( 'juanfi_reset_sheet_changed', 'The connected Sheet changed since this collection. No reset was sent.' );
+    }
     if ( '' === $sheet_id || ! preg_match( '~^\d{1,2}/\d{1,2}/\d{2}$~D', $sheet_tab ) || $sheet_row < 2 ) {
         return new WP_Error( 'juanfi_reset_sheet_state', 'Google Sheet reference is invalid. No reset was sent.' );
     }
