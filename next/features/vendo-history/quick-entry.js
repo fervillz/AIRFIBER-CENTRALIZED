@@ -3,7 +3,7 @@
 if (!window.afcVendoSales) return;
 const STORAGE_KEY = 'afcn_vendo_quick_queue_v1';
 const MAX_QUEUE = 300;
-let enabled = false, busy = false, queue = [], search, panel, root, resultList, amountInput, hint, collectorInput, summary;
+let enabled = false, busy = false, sheetBusy = false, sheetConnected = false, queue = [], search, panel, root, resultList, amountInput, hint, collectorInput, summary, connectInfo;
 const cashFmt = new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'});
 function el(tag, klass, content) {
     const node = document.createElement(tag);
@@ -19,7 +19,7 @@ function restore() {
         const data = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || '[]');
         if (!Array.isArray(data)) return;
         queue = data.slice(-MAX_QUEUE).filter(x => x && /^[a-zA-Z0-9-]{16,64}$/.test(x.id) && Number.isInteger(x.number) && x.number >= 0 && x.number <= 499 && /^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(x.amount) && typeof x.collector === 'string');
-        queue.forEach(x => { if (x.state === 'sending') x.state = 'check'; });
+        queue.forEach(x => { if (x.state === 'sending') x.state = 'check'; if (x.state === 'sheet_syncing') x.state = 'sheet_pending'; if (x.state === 'saved' && x.wpId) x.state = 'sheet_pending'; });
         store();
     } catch(e) { queue = []; }
 }
@@ -30,27 +30,54 @@ function uuid() {
 function renderQueue() {
     if (!resultList) return;
     resultList.replaceChildren();
-    const pending = queue.filter(x => x.state === 'pending' || x.state === 'sending').length;
-    const saved = queue.filter(x => x.state === 'saved').length;
-    const errors = queue.filter(x => x.state === 'error' || x.state === 'check').length;
-    summary.textContent = pending + ' pending · ' + saved + ' WP saved · ' + errors + ' need attention';
+    const pending = queue.filter(x => ['pending','sending','sheet_pending','sheet_syncing'].includes(x.state)).length;
+    const synced = queue.filter(x => x.state === 'synced').length;
+    const errors = queue.filter(x => ['error','check','sheet_error'].includes(x.state)).length;
+    summary.textContent = pending + ' pending · ' + synced + ' Sheet synced · ' + errors + ' need attention';
     queue.slice(-12).reverse().forEach(x => {
         const row = el('div','afcn-quick-log-item');
-        const state = x.state === 'saved' ? 'WP saved (Sheet pending; no reset)' :
+        const state = x.state === 'synced' ? 'WP + Google Sheet saved (no reset)' :
+            x.state === 'sheet_pending' ? 'WP saved · Sheet queued' :
+            x.state === 'sheet_syncing' ? 'WP saved · Syncing Sheet…' :
+            x.state === 'saved' ? 'WP saved · Sheet not connected' :
             x.state === 'sending' ? 'Saving to WP…' : x.state === 'pending' ? 'Queued' :
-            x.state === 'check' ? 'Check uncertain result' : 'Failed: ' + (x.message || 'Try again');
+            x.state === 'check' ? 'Check uncertain WP result' :
+            x.state === 'sheet_error' ? 'WP saved · Sheet failed: ' + (x.message || 'Retry') :
+            'WP save failed: ' + (x.message || 'Try again');
         row.append(el('span','', '#' + x.number + ' · ' + x.owner + ' · ' + cashFmt.format(Number(x.amount))),
                    el('small', 'afcn-quick-status is-' + x.state, state));
-        if (x.state === 'error' || x.state === 'check') {
+        if (['error','check','sheet_error'].includes(x.state)) {
             const retry = el('button','afcn-quick-retry','Retry');
             retry.type='button';
-            retry.addEventListener('click', function() {
-                x.state = 'pending'; x.message = ''; store(); renderQueue(); drain();
+            retry.addEventListener('click',function() {
+                x.state = x.wpId ? 'sheet_pending' : 'pending';
+                x.message = ''; store(); renderQueue(); drain(); drainSheet();
             });
             row.appendChild(retry);
         }
         resultList.appendChild(row);
     });
+}
+function sheetApi(operation, fields) {
+    return $.post(afcVendoSales.ajaxUrl,Object.assign({
+        action:'afcn_vendo_sheet',nonce:afcVendoSales.nonce,operation:operation
+    },fields||{}));
+}
+function drainSheet() {
+    if(sheetBusy || !sheetConnected) return;
+    const next=queue.find(x => x.state === 'sheet_pending' && x.wpId);
+    if(!next) return;
+    sheetBusy=true; next.state='sheet_syncing';store();renderQueue();
+    sheetApi('sync',{collection_id:next.wpId}).done(function(reply) {
+        if(reply && reply.success && reply.data && reply.data.verified) {
+            next.state='synced';next.tab=reply.data.tab;next.sheetRow=reply.data.row;
+        } else {
+            next.state='sheet_error';next.message=reply && reply.data && reply.data.message || 'Google Sheet did not confirm the value';
+        }
+    }).fail(function(xhr) {
+        next.state='sheet_error';
+        next.message=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Google connection failed';
+    }).always(function(){sheetBusy=false;store();renderQueue();drainSheet();});
 }
 function drain() {
     if (busy || !enabled) return;
@@ -64,7 +91,7 @@ function drain() {
         request_id:next.id
     }).done(function(resp) {
         if (resp && resp.success && resp.data && resp.data.saved) {
-            next.state='saved';
+            next.state='sheet_pending';
             next.wpId = Number(resp.data.id) || 0;
         } else {
             next.state='error';
@@ -75,7 +102,7 @@ function drain() {
         next.state='check';
         next.message='Connection lost; verify then retry';
     }).always(function() {
-        busy = false; store(); renderQueue(); drain();
+        busy = false; store(); renderQueue(); drain(); drainSheet();
     });
 }
 function setHint(message, isError) {
@@ -132,10 +159,10 @@ function amountEnter(ev) {
         setHint('Enter a valid peso amount (up to 2 decimals).',true);
         amountInput.focus(); return;
     }
-    if (queue.length >= MAX_QUEUE && queue.some(x => x.state !== 'saved')) {
+    if (queue.length >= MAX_QUEUE && queue.some(x => x.state !== 'synced')) {
         setHint('Queue is full. Resolve or finish queued items first.',true); return;
     }
-    if (queue.some(x => x.number === chosenNumber && x.state !== 'error' && x.state !== 'check')) {
+    if (queue.some(x => x.number === chosenNumber && x.state !== 'error' && x.state !== 'check' && x.state !== 'sheet_error')) {
         setHint('This Vendo was already submitted in this session. Check the log to avoid a duplicate.',true); return;
     }
     const item={id:uuid(),number:chosenNumber,owner:chosenOwner,amount:value,collector:collector,
@@ -173,15 +200,39 @@ function setup() {
     summary=el('span','','0 pending · 0 WP saved');
     line.append(el('strong','', 'Collection queue'),summary);
     resultList=el('div','afcn-quick-log');
-    const note=el('p','afcn-quick-note','Only WordPress recording is active. Google Sheets sync and ESP8266 reset are NOT enabled.');
-    root.append(top,hint,line,resultList,note);
+    const connect=el('div','afcn-quick-sheet-connect');
+    const sheetInput=el('input','afcn-quick-sheet-url');
+    sheetInput.type='url'; sheetInput.placeholder='Paste editable Vendo 2026 Google Sheet URL once';
+    const connectBtn=el('button','','Connect Sheet'); connectBtn.type='button';
+    connectInfo=el('small','','Checking Google Sheet connection…');
+    connect.append(sheetInput,connectBtn,connectInfo);
+    connectBtn.addEventListener('click',function() {
+        connectBtn.disabled=true;connectInfo.textContent='Connecting…';
+        sheetApi('connect',{url:sheetInput.value.trim()}).done(function(reply){
+            if(reply && reply.success && reply.data && reply.data.connected){
+                sheetConnected=true; connectInfo.textContent='Google Sheet connected';
+                sheetInput.value='';
+                queue.filter(x=>x.state==='saved').forEach(x=>x.state='sheet_pending');
+                store();renderQueue();drainSheet();
+            } else connectInfo.textContent=reply && reply.data && reply.data.message || 'Could not connect';
+        }).fail(function(xhr){
+            connectInfo.textContent=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Google connection failed';
+        }).always(function(){connectBtn.disabled=false;});
+    });
+    sheetApi('status').done(function(reply){
+        sheetConnected=!!(reply && reply.success && reply.data && reply.data.connected);
+        connectInfo.textContent=sheetConnected?'Google Sheet configured':'Connect your Vendo 2026 sheet to enable sync';
+        if(sheetConnected)drainSheet();
+    }).fail(function(){connectInfo.textContent='Could not check Sheet connection';});
+    const note=el('p','afcn-quick-note','WP record is saved first. Google Original is updated by AJAX after verification. ESP8266 reset is NOT enabled.');
+    root.append(top,connect,hint,line,resultList,note);
     panel.insertBefore(root,panel.querySelector('[data-vendo-results]'));
     search.addEventListener('keydown',searchEnter,true);
     amountInput.addEventListener('keydown',amountEnter);
     toggle.addEventListener('click',function() {
         enabled=!enabled; root.hidden=!enabled; toggle.classList.toggle('is-active',enabled);
         toggle.setAttribute('aria-pressed',enabled?'true':'false');
-        if(enabled){search.focus({preventScroll:true});drain();}
+        if(enabled){search.focus({preventScroll:true});drain();drainSheet();}
     });
     // Allow clicking the matching search row when owner names are not unique.
     panel.querySelector('[data-vendo-results]').addEventListener('click',function(e) {
@@ -202,7 +253,7 @@ $(function() {
     window.setTimeout(function(){observer.disconnect();},15000);
 });
 window.addEventListener('beforeunload',function(e) {
-    if(queue.some(x => x.state === 'pending' || x.state === 'sending')) {
+    if(queue.some(x => x.state === 'pending' || x.state === 'sending' || x.state === 'sheet_syncing')) {
         e.preventDefault();e.returnValue='';
     }
 });
