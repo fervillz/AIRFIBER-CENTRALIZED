@@ -50,7 +50,8 @@ function afcn_vendo_collection_snapshot( $number ) {
         'juanfi_cents' => is_wp_error( $juanfi ) ? null : (int) $juanfi['current'] * 100,
         'juanfi_total_cents' => is_wp_error( $juanfi ) ? null : (int) $juanfi['total'] * 100,
         'juanfi_status' => is_wp_error( $juanfi ) ? 'unavailable' : 'ok',
-        'captured_at' => current_time( 'mysql' ),
+        // Collection dates follow Philippine cash collection days, not server UTC.
+        'captured_at' => wp_date( 'Y-m-d H:i:s', null, new DateTimeZone( 'Asia/Manila' ) ),
     );
 }
 
