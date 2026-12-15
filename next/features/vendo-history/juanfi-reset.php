@@ -85,8 +85,8 @@ function afcn_vendo_reset_collection( $collection_id ) {
     if ( ! add_option( $lock_key, current_time( 'mysql' ), '', false ) ) {
         return new WP_Error( 'juanfi_reset_busy', 'Reset is already locked for this collection; inspect the device before retrying.' );
     }
-    $current_saved = (int) $row['juanfi_cents'] / 100;
-    $total_saved = (int) $total / 100;
+    $current_saved = (int) ( (int) $row['juanfi_cents'] / 100 );
+    $total_saved = (int) ( (int) $total / 100 );
     $reading = afcn_juanfi_sales_read( $number, true );
     if ( is_wp_error( $reading ) ) {
         delete_option( $lock_key ); // No destructive call yet.
