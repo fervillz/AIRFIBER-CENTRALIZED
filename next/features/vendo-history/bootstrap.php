@@ -4,6 +4,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/juanfi-read.php';
 require_once __DIR__ . '/collections.php';
 require_once __DIR__ . '/sheet-sync.php';
+require_once __DIR__ . '/juanfi-reset.php';
 add_filter( 'cron_schedules', function ( $s ) {
 	$s['afcn_vendo_five_minutes'] = array( 'interval' => 300, 'display' => 'VENDO every five minutes' );
 	return $s;
