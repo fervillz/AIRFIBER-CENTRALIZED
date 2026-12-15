@@ -27,3 +27,9 @@
 .afcn-quick-sheet-connect small{flex:1 1 100%;font-size:11px;color:#516e82}
 .afcn-quick-status.is-synced{color:#117e54}
 .afcn-quick-status.is-sheet_error{color:#b42318}
+
+.afcn-quick-reset-toggle{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #f0d29a;border-radius:8px;background:#fffaed;color:#855b12;font-size:12px;line-height:1.5;cursor:pointer}
+.afcn-quick-reset-toggle input{width:16px;height:16px;flex:0 0 auto;accent-color:#b25b04}
+.afcn-quick-status.is-reset_complete{color:#137e54}
+.afcn-quick-status.is-reset_review{color:#b42318;font-weight:700}
+.afcn-quick-status.is-resetting,.afcn-quick-status.is-reset_pending{color:#a26312}
