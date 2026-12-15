@@ -111,7 +111,7 @@ function afcn_vendo_sheet_sync( $id ) {
         return new WP_Error( 'afcn_sheet_verify', 'Google Sheets did not return the saved cash amount. Reset remains disabled.' );
     }
     $state = array(
-        'verified' => true, 'tab' => $tab, 'row' => $sheet_row,
+        'verified' => true, 'sheet_id' => $sheet_id, 'tab' => $tab, 'row' => $sheet_row,
         'owner' => $owner, 'amount_cents' => (int) $row['actual_cents'],
         'synced_at' => current_time( 'mysql' ),
     );
