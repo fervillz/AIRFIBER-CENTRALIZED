@@ -263,8 +263,51 @@ function setup() {
         }
         autoReset=!!this.checked;
     });
+    // One-click recovery for collections already typed manually in Google Sheets.
+    const importer=el('div','afcn-quick-import');
+    const importTab=el('input','afcn-quick-import-tab');
+    importTab.type='text';importTab.placeholder='Collection tab, e.g. 12/15/26';
+    importTab.value='12/15/26';
+    const previewBtn=el('button','','Preview Sheet → WP');
+    previewBtn.type='button';
+    const importMsg=el('span','afcn-quick-import-status','Imports existing Original values into WP. No ESP resets.');
+    importer.append(importTab,previewBtn,importMsg);
+    previewBtn.addEventListener('click',function(){
+        if(!sheetConnected){
+            importMsg.textContent='Connect the Vendo 2026 Google Sheet first.';return;
+        }
+        previewBtn.disabled=true;importMsg.textContent='Checking entered amounts…';
+        const tab=importTab.value.trim();
+        const importApi=(operation)=>$.post(afcVendoSales.ajaxUrl,{
+            action:'afcn_vendo_sheet_import',nonce:afcVendoSales.nonce,
+            operation:operation,tab:tab
+        });
+        importApi('preview').done(function(resp){
+            if(!resp || !resp.success){
+                importMsg.textContent=resp && resp.data && resp.data.message || 'Preview failed';
+                return;
+            }
+            const x=resp.data;
+            importMsg.textContent=x.new+' new / '+x.already_imported+' existing / '+x.conflicts.length+' conflicts; '+x.skipped.unmatched+' unmatched owners.';
+            if(!x.new) return;
+            if(!window.confirm('Import '+x.new+' collected amounts from '+tab+' into the WordPress VENDO Sheet Imports database? Existing amounts will not be overwritten. ESP8266 will NOT reset.')) return;
+            previewBtn.disabled=true;importMsg.textContent='Importing '+x.new+' records…';
+            importApi('import').done(function(reply){
+                if(reply && reply.success){
+                    const a=reply.data;
+                    importMsg.textContent='Imported '+a.imported+' rows to WP; '+a.already_imported+' already recorded; '+a.conflicts.length+' conflicts. No ESP reset.';
+                } else {
+                    importMsg.textContent=reply && reply.data && reply.data.message || 'Import failed';
+                }
+            }).fail(function(xhr){
+                importMsg.textContent=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Import failed; retry to check previously saved rows.';
+            }).always(function(){previewBtn.disabled=false;});
+        }).fail(function(xhr){
+            importMsg.textContent=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Preview could not load.';
+        }).always(function(){previewBtn.disabled=false;});
+    });
     const note=el('p','afcn-quick-note','WP and Google Original are saved first. ESP counters reset only when Auto-reset is enabled AND live readings match the saved snapshot. Never blindly retry a failed reset.');
-    root.append(top,connect,optin,hint,line,resultList,note);
+    root.append(top,connect,importer,optin,hint,line,resultList,note);
     panel.insertBefore(root,panel.querySelector('[data-vendo-results]'));
     search.addEventListener('keydown',searchEnter,true);
     amountInput.addEventListener('keydown',amountEnter);
