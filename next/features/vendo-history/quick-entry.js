@@ -3,7 +3,7 @@
 if (!window.afcVendoSales) return;
 const STORAGE_KEY = 'afcn_vendo_quick_queue_v1';
 const MAX_QUEUE = 300;
-let enabled = false, busy = false, sheetBusy = false, sheetConnected = false, queue = [], search, panel, root, resultList, amountInput, hint, collectorInput, summary, connectInfo;
+let enabled = false, busy = false, sheetBusy = false, resetBusy = false, autoReset = false, sheetConnected = false, queue = [], search, panel, root, resultList, amountInput, hint, collectorInput, summary, connectInfo;
 const cashFmt = new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'});
 function el(tag, klass, content) {
     const node = document.createElement(tag);
@@ -19,7 +19,7 @@ function restore() {
         const data = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || '[]');
         if (!Array.isArray(data)) return;
         queue = data.slice(-MAX_QUEUE).filter(x => x && /^[a-zA-Z0-9-]{16,64}$/.test(x.id) && Number.isInteger(x.number) && x.number >= 0 && x.number <= 499 && /^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(x.amount) && typeof x.collector === 'string');
-        queue.forEach(x => { if (x.state === 'sending') x.state = 'check'; if (x.state === 'sheet_syncing') x.state = 'sheet_pending'; if (x.state === 'saved' && x.wpId) x.state = 'sheet_pending'; });
+        queue.forEach(x => { if (x.state === 'sending') x.state = 'check'; if (x.state === 'sheet_syncing') x.state = 'sheet_pending'; if (x.state === 'saved' && x.wpId) x.state = 'sheet_pending'; if (x.state === 'resetting') x.state = 'reset_review'; });
         store();
     } catch(e) { queue = []; }
 }
@@ -30,13 +30,17 @@ function uuid() {
 function renderQueue() {
     if (!resultList) return;
     resultList.replaceChildren();
-    const pending = queue.filter(x => ['pending','sending','sheet_pending','sheet_syncing'].includes(x.state)).length;
-    const synced = queue.filter(x => x.state === 'synced').length;
-    const errors = queue.filter(x => ['error','check','sheet_error'].includes(x.state)).length;
-    summary.textContent = pending + ' pending · ' + synced + ' Sheet synced · ' + errors + ' need attention';
+    const pending = queue.filter(x => ['pending','sending','sheet_pending','sheet_syncing','reset_pending','resetting'].includes(x.state)).length;
+    const synced = queue.filter(x => x.state === 'synced' || x.state === 'reset_complete').length;
+    const errors = queue.filter(x => ['error','check','sheet_error','reset_review'].includes(x.state)).length;
+    summary.textContent = pending + ' pending · ' + synced + ' completed · ' + errors + ' need attention';
     queue.slice(-12).reverse().forEach(x => {
         const row = el('div','afcn-quick-log-item');
-        const state = x.state === 'synced' ? 'WP + Google Sheet saved (no reset)' :
+        const state = x.state === 'reset_complete' ? 'WP + Sheet saved · ESP reset verified' :
+            x.state === 'reset_pending' ? 'WP + Sheet saved · ESP reset queued' :
+            x.state === 'resetting' ? 'WP + Sheet saved · Resetting ESP…' :
+            x.state === 'reset_review' ? 'WP + Sheet saved · ESP needs review: ' + (x.message || 'Do not repeat reset') :
+            x.state === 'synced' ? 'WP + Google Sheet saved (no reset)' :
             x.state === 'sheet_pending' ? 'WP saved · Sheet queued' :
             x.state === 'sheet_syncing' ? 'WP saved · Syncing Sheet…' :
             x.state === 'saved' ? 'WP saved · Sheet not connected' :
@@ -70,14 +74,37 @@ function drainSheet() {
     sheetBusy=true; next.state='sheet_syncing';store();renderQueue();
     sheetApi('sync',{collection_id:next.wpId}).done(function(reply) {
         if(reply && reply.success && reply.data && reply.data.verified) {
-            next.state='synced';next.tab=reply.data.tab;next.sheetRow=reply.data.row;
+            next.state=next.reset_requested ? 'reset_pending' : 'synced';next.tab=reply.data.tab;next.sheetRow=reply.data.row;
         } else {
             next.state='sheet_error';next.message=reply && reply.data && reply.data.message || 'Google Sheet did not confirm the value';
         }
     }).fail(function(xhr) {
         next.state='sheet_error';
         next.message=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Google connection failed';
-    }).always(function(){sheetBusy=false;store();renderQueue();drainSheet();});
+    }).always(function(){sheetBusy=false;store();renderQueue();drainSheet();drainReset();});
+}
+function drainReset() {
+    if(resetBusy) return;
+    const next=queue.find(x => x.state === 'reset_pending' && x.wpId);
+    if(!next) return;
+    resetBusy=true;next.state='resetting';store();renderQueue();
+    $.post(afcVendoSales.ajaxUrl,{
+        action:'afcn_vendo_collection_reset', nonce:afcVendoSales.nonce,
+        collection_id:next.wpId
+    }).done(function(reply) {
+        if(reply && reply.success && reply.data && reply.data.status === 'complete'){
+            next.state='reset_complete';
+        }else{
+            next.state='reset_review';
+            next.message=reply && reply.data && reply.data.message || 'Reset not confirmed; inspect ESP8266';
+        }
+    }).fail(function(xhr){
+        next.state='reset_review';
+        next.message=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ||
+            'Connection lost during reset; do not attempt again without inspecting ESP8266';
+    }).always(function(){
+        resetBusy=false;store();renderQueue();drainReset();
+    });
 }
 function drain() {
     if (busy || !enabled) return;
@@ -102,7 +129,7 @@ function drain() {
         next.state='check';
         next.message='Connection lost; verify then retry';
     }).always(function() {
-        busy = false; store(); renderQueue(); drain(); drainSheet();
+        busy = false; store(); renderQueue(); drain(); drainSheet();drainReset();
     });
 }
 function setHint(message, isError) {
@@ -166,7 +193,7 @@ function amountEnter(ev) {
         setHint('This Vendo was already submitted in this session. Check the log to avoid a duplicate.',true); return;
     }
     const item={id:uuid(),number:chosenNumber,owner:chosenOwner,amount:value,collector:collector,
-        state:'pending',addedAt:Date.now()};
+        state:'pending',reset_requested:autoReset,addedAt:Date.now()};
     queue.push(item); store(); renderQueue();
     chosenNumber=null; chosenOwner='';
     resetToSearch();
@@ -224,15 +251,27 @@ function setup() {
         connectInfo.textContent=sheetConnected?'Google Sheet configured':'Connect your Vendo 2026 sheet to enable sync';
         if(sheetConnected)drainSheet();
     }).fail(function(){connectInfo.textContent='Could not check Sheet connection';});
-    const note=el('p','afcn-quick-note','WP record is saved first. Google Original is updated by AJAX after verification. ESP8266 reset is NOT enabled.');
-    root.append(top,connect,hint,line,resultList,note);
+    const optin=el('label','afcn-quick-reset-toggle');
+    const resetCheck=el('input');
+    resetCheck.type='checkbox';resetCheck.checked=false;
+    const resetWords=el('span','',
+       'Auto-reset ESP8266 Current + Total after WordPress and Google Sheet are verified');
+    optin.append(resetCheck,resetWords);
+    resetCheck.addEventListener('change',function(){
+        if(this.checked && !window.confirm('Enable irreversible ESP8266 Current and Total Sales resets for NEW Quick Entry collections? Only after the exact Google Original amount has been verified. Each reset will be skipped if the live ESP counts changed. Test one Vendo first.')){
+            this.checked=false;
+        }
+        autoReset=!!this.checked;
+    });
+    const note=el('p','afcn-quick-note','WP and Google Original are saved first. ESP counters reset only when Auto-reset is enabled AND live readings match the saved snapshot. Never blindly retry a failed reset.');
+    root.append(top,connect,optin,hint,line,resultList,note);
     panel.insertBefore(root,panel.querySelector('[data-vendo-results]'));
     search.addEventListener('keydown',searchEnter,true);
     amountInput.addEventListener('keydown',amountEnter);
     toggle.addEventListener('click',function() {
         enabled=!enabled; root.hidden=!enabled; toggle.classList.toggle('is-active',enabled);
         toggle.setAttribute('aria-pressed',enabled?'true':'false');
-        if(enabled){search.focus({preventScroll:true});drain();drainSheet();}
+        if(enabled){search.focus({preventScroll:true});drain();drainSheet();drainReset();}
     });
     // Allow clicking the matching search row when owner names are not unique.
     panel.querySelector('[data-vendo-results]').addEventListener('click',function(e) {
@@ -253,7 +292,7 @@ $(function() {
     window.setTimeout(function(){observer.disconnect();},15000);
 });
 window.addEventListener('beforeunload',function(e) {
-    if(queue.some(x => x.state === 'pending' || x.state === 'sending' || x.state === 'sheet_syncing')) {
+    if(queue.some(x => x.state === 'pending' || x.state === 'sending' || x.state === 'sheet_syncing' || x.state === 'resetting')) {
         e.preventDefault();e.returnValue='';
     }
 });
