@@ -162,7 +162,7 @@ function amountEnter(ev) {
     if (queue.length >= MAX_QUEUE && queue.some(x => x.state !== 'synced')) {
         setHint('Queue is full. Resolve or finish queued items first.',true); return;
     }
-    if (queue.some(x => x.number === chosenNumber && x.state !== 'error' && x.state !== 'check' && x.state !== 'sheet_error')) {
+    if (queue.some(x => x.number === chosenNumber && x.state !== 'error' && x.state !== 'check')) {
         setHint('This Vendo was already submitted in this session. Check the log to avoid a duplicate.',true); return;
     }
     const item={id:uuid(),number:chosenNumber,owner:chosenOwner,amount:value,collector:collector,
