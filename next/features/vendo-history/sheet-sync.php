@@ -42,7 +42,7 @@ function afcn_vendo_sheet_tab( $metadata, $date ) {
         $title = $sheet['properties']['title'] ?? '';
         if ( ! preg_match( '~^(\d{1,2})/(\d{1,2})/(\d{2})$~D', $title, $m ) ) continue;
         $dt = DateTimeImmutable::createFromFormat( '!n/j/y', $title, new DateTimeZone( 'Asia/Manila' ) );
-        if ( ! $dt || $dt->format( 'n/j/y' ) !== (int) $m[1] . '/' . (int) $m[2] . '/' . $m[3] ) continue;
+        if ( ! $dt || $dt->format( 'n/j/y' ) !== ( (int) $m[1] . '/' . (int) $m[2] . '/' . $m[3] ) ) continue;
         $timestamp = $dt->getTimestamp();
         if ( $timestamp <= $day->getTimestamp() && $timestamp > $best_time ) {
             $best = $title;
@@ -82,9 +82,9 @@ function afcn_vendo_sheet_sync( $id ) {
     $values = afcn_vendo_sheet_values( $sheet_id, $prefix . 'A2:B1500' );
     if ( is_wp_error( $values ) ) return $values;
     $matches = array();
-    $normalized_owner = mb_strtolower( trim( $owner ) );
+    $normalized_owner = strtolower( trim( $owner ) );
     foreach ( $values as $index => $cells ) {
-        if ( mb_strtolower( trim( (string) ( $cells[0] ?? '' ) ) ) === $normalized_owner ) {
+        if ( strtolower( trim( (string) ( $cells[0] ?? '' ) ) ) === $normalized_owner ) {
             $matches[] = array( 'row' => $index + 2, 'old' => $cells[1] ?? '' );
         }
     }
