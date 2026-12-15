@@ -17,7 +17,7 @@ function afcn_vendo_sheet_api( $method, $id, $range = '', $body = null, $query =
     return AFC_Google_Sheets_Sync::vendo_sheet_request( $method, $id, $suffix, $body, $query );
 }
 function afcn_vendo_sheet_values( $id, $range ) {
-    $reply = afcn_vendo_sheet_api( 'GET', $id, $range );
+    $reply = afcn_vendo_sheet_api( 'GET', $id, $range, null, array( 'valueRenderOption' => 'UNFORMATTED_VALUE' ) );
     return is_wp_error( $reply ) ? $reply : ( isset( $reply['values'] ) && is_array( $reply['values'] ) ? $reply['values'] : array() );
 }
 function afcn_vendo_sheet_owner( $number ) {
