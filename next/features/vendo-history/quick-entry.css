@@ -33,3 +33,9 @@
 .afcn-quick-status.is-reset_complete{color:#137e54}
 .afcn-quick-status.is-reset_review{color:#b42318;font-weight:700}
 .afcn-quick-status.is-resetting,.afcn-quick-status.is-reset_pending{color:#a26312}
+
+.afcn-quick-import{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;border:1px solid #b9d7f0;border-radius:9px;background:#eef7ff}
+.afcn-quick-import-tab{width:130px;min-height:35px;border:1px solid #bacfdf;border-radius:7px;padding:6px 9px;font-size:13px}
+.afcn-quick-import button{min-height:35px;border:0;border-radius:7px;background:#196eb2;color:#fff;font-size:12px;font-weight:650;padding:8px 13px;cursor:pointer}
+.afcn-quick-import button:disabled{opacity:.55;cursor:not-allowed}
+.afcn-quick-import-status{font-size:11px;color:#486580;flex:1 1 100%;line-height:1.5}
