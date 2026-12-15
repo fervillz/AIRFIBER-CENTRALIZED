@@ -72,6 +72,18 @@ function afcn_vendo_reset_collection( $collection_id ) {
         (int) ( $sheet['amount_cents'] ?? -1 ) !== (int) $row['actual_cents'] ) {
         return new WP_Error( 'juanfi_reset_sheet', 'The Google Sheets Original value is not verified. No reset was sent.' );
     }
+    // Re-read the exact Google cell immediately before any destructive ESP call.
+    $sheet_tab = isset( $sheet['tab'] ) ? (string) $sheet['tab'] : '';
+    $sheet_row = isset( $sheet['row'] ) ? (int) $sheet['row'] : 0;
+    $sheet_id = afcn_vendo_sheet_id();
+    if ( '' === $sheet_id || ! preg_match( '~^\d{1,2}/\d{1,2}/\d{2}$~D', $sheet_tab ) || $sheet_row < 2 ) {
+        return new WP_Error( 'juanfi_reset_sheet_state', 'Google Sheet reference is invalid. No reset was sent.' );
+    }
+    $cell = afcn_vendo_sheet_values( $sheet_id, "'" . $sheet_tab . "'!B" . $sheet_row );
+    if ( is_wp_error( $cell ) || ! isset( $cell[0][0] ) ||
+        ! is_numeric( $cell[0][0] ) || abs( (float) $cell[0][0] * 100 - (int) $row['actual_cents'] ) > 0.01 ) {
+        return new WP_Error( 'juanfi_reset_sheet_mismatch', 'Google Original cell was changed or could not be verified. No reset was sent.' );
+    }
     $total = get_option( 'afcn_vendo_collection_total_' . $collection_id, null );
     if ( null === $total || null === $row['juanfi_cents'] ||
         (int) $total < 0 || (int) $row['juanfi_cents'] < 0 ||
