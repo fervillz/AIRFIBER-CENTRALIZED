@@ -172,6 +172,22 @@ class AFC_Google_Sheets_Sync {
 		return (string) $body['access_token'];
 	}
 
+	/**
+	 * Restricted Google Sheets helper for VENDO collection sync.
+	 * Reuses existing OAuth credentials, without changing PPP spreadsheet settings.
+	 */
+	public static function vendo_sheet_request( $method, $spreadsheet_id, $suffix = '', $body = null, $query = array() ) {
+		if ( ! self::connected() ) return new WP_Error( 'afcn_vendo_google_not_connected', 'Connect Google Sheets in AIRFIBER Integrations first.' );
+		if ( ! is_string( $spreadsheet_id ) || ! preg_match( '/^[A-Za-z0-9_-]{20,}$/D', $spreadsheet_id ) ) {
+			return new WP_Error( 'afcn_vendo_google_id', 'Invalid VENDO spreadsheet ID.' );
+		}
+		if ( ! in_array( $method, array( 'GET', 'PUT' ), true ) || ! is_string( $suffix ) ||
+			( '' !== $suffix && ! preg_match( '~^/values/[A-Za-z0-9%_!\-\x27:.]+$~D', $suffix ) ) ) {
+			return new WP_Error( 'afcn_vendo_google_path', 'Invalid Google Sheets operation.' );
+		}
+		return self::google_request( $method, '/v4/spreadsheets/' . rawurlencode( $spreadsheet_id ) . $suffix, $body, $query );
+	}
+
 	private static function google_request( $method, $path, $body = null, $query = array() ) {
 		$token = self::access_token();
 		if ( is_wp_error( $token ) ) {
