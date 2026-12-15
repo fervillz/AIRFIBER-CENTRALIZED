@@ -48,6 +48,7 @@ function afcn_vendo_collection_snapshot( $number ) {
         'mikrotik_cents' => (int) round( (float) $mikrotik * 100 ),
         // ESP8266 dashboard returns whole peso units on this JuanFi firmware.
         'juanfi_cents' => is_wp_error( $juanfi ) ? null : (int) $juanfi['current'] * 100,
+        'juanfi_total_cents' => is_wp_error( $juanfi ) ? null : (int) $juanfi['total'] * 100,
         'juanfi_status' => is_wp_error( $juanfi ) ? 'unavailable' : 'ok',
         'captured_at' => current_time( 'mysql' ),
     );
@@ -109,6 +110,11 @@ add_action( 'wp_ajax_afcn_vendo_collection', function () {
         'notes' => $notes,
     ), array( '%s', '%d', '%s', '%d', '%s', '%d', '%d', '%d', '%s' ) );
     if ( false === $saved ) wp_send_json_error( array( 'message' => 'Collection could not be saved. Nothing was reset.' ), 500 );
+    // Persist the ESP8266 Total counter before any optional reset is allowed.
+    // Failure to retain this baseline makes the later reset refuse to run.
+    if ( null !== $snapshot['juanfi_total_cents'] ) {
+        add_option( 'afcn_vendo_collection_total_' . (int) $wpdb->insert_id, (int) $snapshot['juanfi_total_cents'], '', false );
+    }
     wp_send_json_success( array(
         'saved' => true,
         'id' => (int) $wpdb->insert_id,
