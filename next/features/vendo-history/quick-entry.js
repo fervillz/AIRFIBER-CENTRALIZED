@@ -368,6 +368,7 @@ function setup() {
     resetCheck.type='checkbox';resetCheck.checked=false;
     const resetWords=el('span','',
        'Reset Current + Total after each verified entry');
+    resetWords.prepend(el('strong','','Auto-reset ESP'));
     optin.append(resetCheck,resetWords);
     resetCheck.addEventListener('change',function(){
         if(this.checked && !window.confirm('Enable irreversible ESP8266 Current and Total Sales resets for NEW Quick Entry collections? Only after the exact Google Original amount has been verified. Each reset will be skipped if the live ESP counts changed. Test one Vendo first.')){
@@ -595,6 +596,7 @@ function setup() {
             b.textContent=(window.afcVendoOffline?.active()?'Show all Vendos':'Offline Vendos')+(count?' · '+count:'');
         });
     }
+    for(const item of menu.children)item.dataset.afcNoAutoIcon='1';
     document.addEventListener('click',e=>{if(!more.contains(e.target))more.open=false;});
     more.onkeydown=e=>{if(e.key==='Escape'){more.open=false;dots.focus();}};
     const preferences=el('div','afcn-prefs');
@@ -622,6 +624,7 @@ function setup() {
     actions.append(skip,save);
     const next=el('div','afcn-upcoming');
     const pref=button('',()=>navigate('settings'),'afcn-auto');
+    pref.dataset.afcNoAutoIcon='1';
     const log=el('details','afcn-entry-log'),logHeading=el('summary');
     logHeading.append(summary);log.append(logHeading,resultList);
     inputLabel.replaceChildren(el('span','','₱'),amountInput);
@@ -650,7 +653,7 @@ function setup() {
         location.textContent=record?.location || '';
         save.disabled=skip.disabled=chosenNumber===null;
         next.textContent=upcoming?'Next · #'+upcoming.number+' '+upcoming.owner:'';
-        pref.textContent='Auto-reset ESP · '+(autoReset?'On':'Off');
+        pref.textContent='Auto-reset ESP: '+(autoReset?'On':'Off')+' · Settings ›';
         pref.classList.toggle('is-enabled',autoReset);
         log.classList.toggle('has-error',queue.some(x=>['error','check','sheet_error','reset_review'].includes(x.state)));
     };
