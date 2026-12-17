@@ -51,7 +51,7 @@ function afcn_vendo_sheet_tab( $metadata, $date ) {
     }
     return $best ?: new WP_Error( 'afcn_sheet_tab_missing', 'No suitable monthly VENDO sheet tab exists for this collection date.' );
 }
-function afcn_vendo_sheet_sync( $id ) {
+function afcn_vendo_sheet_sync( $id, $entry_tab = '', $entry_owner = '' ) {
     global $wpdb;
     $table = afcn_vendo_collection_table();
     $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id=%d", $id ), ARRAY_A );
@@ -70,6 +70,21 @@ function afcn_vendo_sheet_sync( $id ) {
     $tab = afcn_vendo_sheet_tab( $meta, $row['collected_at'] );
     if ( is_wp_error( $tab ) ) return $tab;
     $owner = afcn_vendo_sheet_owner( (int) $row['vendo_number'] );
+    if ($entry_tab !== '') {
+        if ($entry_tab !== $tab) return new WP_Error('wrong_tab','Collection tab changed. Review the queued entry.');
+        if (is_wp_error($owner) || strcasecmp($entry_owner,$owner) !== 0) {
+            require_once __DIR__.'/sheet-reset.php';
+            $plan = afcn_reset_plan($tab);
+            if (is_wp_error($plan)) return $plan;
+            $owner = new WP_Error('changed_owner','Sheet mapping changed. Review this entry.');
+            foreach ($plan['entries'] as $entry) {
+                if ($entry['number'] === (int)$row['vendo_number'] && $entry['owner'] === $entry_owner) {
+                    $owner = $entry_owner;
+                    break;
+                }
+            }
+        }
+    }
     if ( is_wp_error( $owner ) ) return $owner;
 
     $prefix = "'" . str_replace( "'", "''", $tab ) . "'!";
@@ -141,7 +156,8 @@ add_action( 'wp_ajax_afcn_vendo_sheet', function () {
     if ( 'sync' === $op ) {
         $id = isset( $_POST['collection_id'] ) && is_scalar( $_POST['collection_id'] ) ? absint( $_POST['collection_id'] ) : 0;
         if ( ! $id ) wp_send_json_error( array( 'message' => 'Missing collection ID.' ), 400 );
-        $result = afcn_vendo_sheet_sync( $id );
+        $result = afcn_vendo_sheet_sync( $id, sanitize_text_field(wp_unslash($_POST['entry_tab'] ?? '')),
+            sanitize_text_field(wp_unslash($_POST['entry_owner'] ?? '')) );
         if ( is_wp_error( $result ) ) wp_send_json_error( array( 'message' => $result->get_error_message() ), 409 );
         wp_send_json_success( $result );
     }

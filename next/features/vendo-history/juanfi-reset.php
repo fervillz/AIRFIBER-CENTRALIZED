@@ -112,6 +112,12 @@ function afcn_vendo_reset_collection( $collection_id ) {
         return new WP_Error( 'juanfi_reset_changed', 'ESP8266 sales changed since collection was saved. No reset was sent; review the new coins.' );
     }
 
+    $day_key = afcn_reset_day_key($sheet_tab,$number);
+    $day = ['status'=>'started','collection'=>$collection_id,'before'=>$reading,'user'=>get_current_user_id()];
+    if (!afcn_claim_reset($day_key,$day)) {
+        delete_option($lock_key);
+        return new WP_Error('duplicate','Reset already attempted for this collection date and device.');
+    }
     // Mark irreversible intent before touching the device. A lost response cannot
     // automatically cause a second reset on a later request.
     update_option( $status_key, array( 'status' => 'started', 'host' => $host,
@@ -154,6 +160,9 @@ function afcn_vendo_reset_collection( $collection_id ) {
         'host' => $host, 'previous_current' => $current_saved, 'previous_total' => $total_saved );
     update_option( $status_key, $complete, false );
     // Leave the lock and audit status in place permanently to prevent replay.
+    $day['status'] = 'verified';
+    $day['after'] = $end;
+    update_option($day_key,$day,false);
     return $complete;
 }
 
@@ -166,3 +175,21 @@ add_action( 'wp_ajax_afcn_vendo_collection_reset', function () {
     if ( is_wp_error( $result ) ) wp_send_json_error( array( 'message' => $result->get_error_message() ), 409 );
     wp_send_json_success( $result );
 } );
+
+// Same key as the original manual batch. Aliases share one physical host.
+function afcn_reset_day_key($tab,$number) {
+    list($m,$d,$y) = explode('/',$tab);
+    $physical = $number >= 400 ? $number - 400 : ($number == 332 ? 323 : $number);
+    return sprintf('afcn_both_%02d%02d%02d_%d',$m,$d,$y,$physical);
+}
+
+function afcn_claim_reset($key,$record) {
+    global $wpdb;
+    // Serialize the option check and insert even on WP versions using upserts.
+    if (!$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)', $key))) return false;
+    try {
+        return !get_option($key) && add_option($key,$record,'',false);
+    } finally {
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $key));
+    }
+}

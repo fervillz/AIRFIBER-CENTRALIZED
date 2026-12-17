@@ -78,3 +78,8 @@ add_action( 'wp_ajax_afcn_vendo_ranges', function () {
 	update_user_meta( $uid, $key, array_values( $list ) );
 	wp_send_json_success( array( 'items' => array_values( $list ), 'saved_id' => $entry['id'] ) );
 } );
+
+add_action('wp_ajax_afcn_vendo_sheet_reset', function () {
+    require_once __DIR__ . '/sheet-reset.php';
+    afcn_sheet_reset_ajax();
+});

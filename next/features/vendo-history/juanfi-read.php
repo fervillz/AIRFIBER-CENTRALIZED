@@ -1,6 +1,6 @@
 <?php
 /**
- * Read-only JuanFi v4.4 ESP8266 connector. Does not call any reset endpoint.
+ * Read-only JuanFi v4.4 ESP connector. Does not call any reset endpoint.
  * Configure shared credentials privately in wp-config.php:
  * define( 'AFC_JUANFI_USERNAME', 'your-user' );
  * define( 'AFC_JUANFI_PASSWORD', 'your-password' );
@@ -25,7 +25,7 @@ function afcn_juanfi_host( $number ) {
  */
 function afcn_juanfi_sales_read( $number, $fresh = false ) {
     $host = afcn_juanfi_host( $number );
-    if ( '' === $host ) return new WP_Error( 'juanfi_unmapped', 'No verified ESP8266 IP mapping for this Vendo.' );
+    if ( '' === $host ) return new WP_Error( 'juanfi_unmapped', 'No verified ESP IP mapping for this Vendo.' );
 
     $username = defined( 'AFC_JUANFI_USERNAME' ) && is_string( AFC_JUANFI_USERNAME ) ? AFC_JUANFI_USERNAME : '';
     $password = defined( 'AFC_JUANFI_PASSWORD' ) && is_string( AFC_JUANFI_PASSWORD ) ? AFC_JUANFI_PASSWORD : '';
@@ -54,12 +54,12 @@ function afcn_juanfi_sales_read( $number, $fresh = false ) {
                 ),
             ) );
             if ( is_wp_error( $login ) || 200 !== wp_remote_retrieve_response_code( $login ) ) {
-                return new WP_Error( 'juanfi_login', 'ESP8266 login could not be completed.' );
+                return new WP_Error( 'juanfi_login', 'ESP login could not be completed.' );
             }
             $body = trim( wp_remote_retrieve_body( $login ) );
             $candidate = 0 === strpos( $body, 'ok|' ) ? substr( $body, 3 ) : '';
             if ( strlen( $candidate ) < 8 || strlen( $candidate ) > 256 || ! preg_match( '/^[A-Za-z0-9+\/_=-]+$/D', $candidate ) ) {
-                return new WP_Error( 'juanfi_login', 'ESP8266 rejected the login.' );
+                return new WP_Error( 'juanfi_login', 'ESP rejected the login.' );
             }
             $token = $candidate;
             set_transient( $session_key, $token, 4 * MINUTE_IN_SECONDS );
@@ -67,7 +67,7 @@ function afcn_juanfi_sales_read( $number, $fresh = false ) {
     }
 
     if ( ! is_string( $token ) || '' === $token || preg_match( '/[\r\n]/', $token ) ) {
-        return new WP_Error( 'juanfi_unconfigured', 'ESP8266 credentials have not been configured.' );
+        return new WP_Error( 'juanfi_unconfigured', 'ESP credentials have not been configured.' );
     }
     $response = wp_remote_get( 'http://' . $host . '/admin/api/dashboard', array(
         'timeout' => 4,
@@ -80,13 +80,13 @@ function afcn_juanfi_sales_read( $number, $fresh = false ) {
     ) );
     if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
         if ( $shared ) delete_transient( $session_key );
-        return new WP_Error( 'juanfi_unavailable', 'ESP8266 sales response is unavailable.' );
+        return new WP_Error( 'juanfi_unavailable', 'ESP sales response is unavailable.' );
     }
     $parts = explode( '|', trim( wp_remote_retrieve_body( $response ) ) );
     if ( count( $parts ) < 10 || ! ctype_digit( $parts[1] ) || ! ctype_digit( $parts[2] ) ||
-        ! in_array( 'ESP8266', $parts, true ) || ! in_array( $host, $parts, true ) ) {
+        ! in_array( $parts[8], array( 'ESP8266', 'ESP32' ), true ) || $parts[7] !== $host ) {
         if ( $shared ) delete_transient( $session_key );
-        return new WP_Error( 'juanfi_invalid', 'ESP8266 returned an invalid sales response.' );
+        return new WP_Error( 'juanfi_invalid', 'ESP returned an invalid sales response.' );
     }
     $value = array(
         'status' => 'ok',

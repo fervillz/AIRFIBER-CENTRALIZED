@@ -1,6 +1,10 @@
 # AIRFIBER-CENTRALIZED — Continue Here
 
-Updated: 2026-08-31
+Updated: 2026-12-18
+
+## December 18, 2026 — VENDO Quick Entry 2.17.4
+
+Quick Entry previews the current collection sheet, advances through unique blank owner rows and offers a separate confirmed Current + Total reset. See docs/VENDO-SALES.md for safeguards and tests. Run node tests/quick-entry.js and php tests/vendo-sheet-reset.php before changing these flows.
 
 ## November 20, 2026 — Native BETA Add PPP (Payments module 0.1.7)
 

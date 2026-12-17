@@ -3,6 +3,7 @@
 if (!window.afcVendoSales) return;
 const STORAGE_KEY = 'afcn_vendo_quick_queue_v1';
 const MAX_QUEUE = 300;
+let batchRunning=false;
 let enabled = false, busy = false, sheetBusy = false, resetBusy = false, autoReset = false, sheetConnected = false, queue = [], search, panel, root, resultList, amountInput, hint, collectorInput, summary, connectInfo;
 const cashFmt = new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'});
 function el(tag, klass, content) {
@@ -72,7 +73,7 @@ function drainSheet() {
     const next=queue.find(x => x.state === 'sheet_pending' && x.wpId);
     if(!next) return;
     sheetBusy=true; next.state='sheet_syncing';store();renderQueue();
-    sheetApi('sync',{collection_id:next.wpId}).done(function(reply) {
+    sheetApi('sync',{collection_id:next.wpId,entry_tab:next.entryTab||'',entry_owner:next.owner}).done(function(reply) {
         if(reply && reply.success && reply.data && reply.data.verified) {
             next.state=next.reset_requested ? 'reset_pending' : 'synced';next.tab=reply.data.tab;next.sheetRow=reply.data.row;
         } else {
@@ -149,10 +150,27 @@ function resetToSearch() {
     }
 }
 let chosenNumber = null, chosenOwner = '';
-function choose(number,owner) {
+let order=[], orderTab='', selectedTab='', cursor=0;
+function advance(){
+    chosenNumber=null; chosenOwner=''; selectedTab='';
+    while(cursor<order.length){
+        const next=order[cursor++];
+        if(queue.some(item=>item.number===next.number))continue;
+        search.value='';
+        search.dispatchEvent(new Event('input',{bubbles:true}));
+        choose(next.number,next.owner,orderTab);
+        return;
+    }
+    resetToSearch();
+    setHint(orderTab?'End of matched blank rows. Search manually or refresh the preview.':'Search for the next owner.',false);
+}
+function choose(number,owner,tab='') {
+    const index=order.findIndex(x=>x.number===number);
+    if(index>=0)cursor=index+1;
+    selectedTab=tab;
     chosenNumber=number; chosenOwner=owner;
     amountInput.disabled = false; amountInput.value = '';
-    setHint('#' + number + ' · ' + owner + ' — enter collected cash, then press Enter.',false);
+    setHint('#' + number + ' · ' + owner + ' — Enter saves and advances · Ctrl+Enter skips.',false);
     amountInput.focus({preventScroll:true});
 }
 function searchEnter(ev) {
@@ -176,6 +194,8 @@ function amountEnter(ev) {
     if (ev.key !== 'Enter' || ev.isComposing) return;
     ev.preventDefault();
     if (amountInput.disabled || chosenNumber === null) return;
+    if(ev.repeat)return;
+    if(ev.ctrlKey){advance();return;}
     const value=amountInput.value.trim();
     const collector=collectorInput.value.trim();
     if (!collector || collector.length > 120) {
@@ -193,11 +213,9 @@ function amountEnter(ev) {
         setHint('This Vendo was already submitted in this session. Check the log to avoid a duplicate.',true); return;
     }
     const item={id:uuid(),number:chosenNumber,owner:chosenOwner,amount:value,collector:collector,
-        state:'pending',reset_requested:autoReset,addedAt:Date.now()};
+        state:'pending',entryTab:selectedTab,reset_requested:autoReset,addedAt:Date.now()};
     queue.push(item); store(); renderQueue();
-    chosenNumber=null; chosenOwner='';
-    resetToSearch();
-    setHint('#' + item.number + ' ' + cashFmt.format(Number(value)) + ' queued. Search the next Vendo.',false);
+    advance();
     drain();
 }
 function setup() {
@@ -221,8 +239,12 @@ function setup() {
     amountInput.type='number'; amountInput.min='0'; amountInput.max='999999999'; amountInput.step='0.01';
     amountInput.disabled=true;
     inputLabel.appendChild(amountInput);
-    top.append(collectorLabel,inputLabel);
-    hint=el('p','afcn-quick-hint','Search an owner, press Enter, type cash, press Enter again.');
+    const skip=el('button','','Skip · Ctrl+Enter');
+    skip.type='button';skip.onclick=advance;
+    top.append(collectorLabel,inputLabel,skip);
+    hint=el('p','afcn-quick-hint','Loading next owner…');
+    hint.setAttribute('aria-live','polite');
+
     const line=el('div','afcn-quick-queue-heading');
     summary=el('span','','0 pending · 0 WP saved');
     line.append(el('strong','', 'Collection queue'),summary);
@@ -267,7 +289,7 @@ function setup() {
     const importer=el('div','afcn-quick-import');
     const importTab=el('input','afcn-quick-import-tab');
     importTab.type='text';importTab.placeholder='Collection tab, e.g. 12/15/26';
-    importTab.value='12/15/26';
+    importTab.setAttribute('aria-label','Collection date tab');
     const previewBtn=el('button','','Preview Sheet → WP');
     previewBtn.type='button';
     const importMsg=el('span','afcn-quick-import-status','Imports existing Original values into WP. No ESP resets.');
@@ -306,15 +328,126 @@ function setup() {
             importMsg.textContent=xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || 'Preview could not load.';
         }).always(function(){previewBtn.disabled=false;});
     });
-    const note=el('p','afcn-quick-note','WP and Google Original are saved first. ESP counters reset only when Auto-reset is enabled AND live readings match the saved snapshot. Never blindly retry a failed reset.');
-    root.append(top,connect,importer,optin,hint,line,resultList,note);
+    const resetPanel=el('section','afcn-batch');
+    const refresh=el('button','','Preview ESP resets');
+    const run=el('button','','Reset Current + Total');
+    const stop=el('button','','Stop after this device');
+    const summaryText=el('div','afcn-batch-summary');
+    const list=el('div','afcn-batch-list');
+    const select=el('input');
+    select.type='checkbox';
+    const all=el('label','',' Select all eligible devices');
+    all.prepend(select);
+    [refresh,run,stop].forEach(b=>b.type='button');
+    stop.hidden=true;
+    run.disabled=select.disabled=true;
+    summaryText.setAttribute('aria-live','polite');
+    importer.append(refresh);
+    resetPanel.append(summaryText,list,all,run,stop);
+    let choices=[], running=false, cancelled=false, generation=0;
+    function updateSelection(){
+        const count=choices.filter(c=>c.box.checked).length;
+        select.checked=count>0 && count===choices.length;
+        select.indeterminate=count>0 && count<choices.length;
+        select.disabled=running || !choices.length;
+        run.disabled=running || !count;
+        run.textContent='Reset Current + Total ('+count+')';
+    }
+    select.onchange=()=>{choices.forEach(c=>c.box.checked=select.checked);updateSelection();};
+    async function request(operation,signature){
+        const reply=await $.post(afcVendoSales.ajaxUrl,{action:'afcn_vendo_sheet_reset',
+            nonce:afcVendoSales.nonce,operation,signature,tab:importTab.value.trim()});
+        if(!reply.success) throw Error(reply.data?.message || 'Request failed');
+        return reply.data;
+    }
+    function clearPreview(){
+        generation++;choices=[];list.replaceChildren();updateSelection();
+        summaryText.textContent='Preview the selected collection before resetting devices.';
+    }
+    importTab.addEventListener('input',clearPreview);
+    let activeTab='';
+
+    function statusLabel(item){
+        const a=item.before;
+        if(item.status==='verified') return a ? a.current+' / '+a.total+' → 0 / 0 verified' : 'Verified';
+        return item.status==='ready'?'Ready':'Review required';
+    }
+    async function preview(){
+        if(running)return;
+        clearPreview();
+        const id=generation;
+        refresh.disabled=true;
+        summaryText.textContent='Checking Original amounts and VENDO MAC…';
+        try {
+            const plan=await request('preview');
+            if(id!==generation)return;
+            if(!importTab.value.trim())activeTab=plan.tab;
+            importTab.value=plan.tab;
+            if(plan.tab===activeTab){
+                order=plan.entries;orderTab=plan.tab;
+                cursor=order.findIndex(x=>x.number===chosenNumber)+1;
+                if(enabled && !search.value.trim() && chosenNumber===null && document.activeElement!==collectorInput)advance();
+            }
+            const devices=Object.values(plan.devices);
+            devices.sort((a,b)=>Number(b.status==='ready')-Number(a.status==='ready'));
+            for(const item of devices){
+                const row=el('label','afcn-batch-row');
+                const box=el('input');box.type='checkbox';box.disabled=item.status!=='ready';
+                const names=item.rows.map(r=>r.owner+' '+cashFmt.format(r.amount)).join(' + ');
+                const state=el('strong','',statusLabel(item));
+                const details=el('span','','#'+item.number+' · '+names);
+                details.append(el('small','',item.host+' · '+[...new Set(item.rows.map(r=>r.source))].join(', ')));
+                row.append(box,details,state);list.append(row);
+                if(!box.disabled){choices.push({box,item,state});box.onchange=updateSelection;}
+            }
+            for(const issue of plan.issues)list.append(el('div','afcn-batch-issue',issue));
+            summaryText.textContent=importTab.value.trim()+' · '+choices.length+' eligible · '+
+                devices.filter(x=>x.status==='verified').length+' previously verified · '+
+                (plan.issues.length+devices.filter(x=>x.status==='review').length)+' need review';
+            updateSelection();
+        }catch(e){
+            if(!orderTab)setHint('Search an owner to begin manual entry.',false);
+            if(id===generation)summaryText.textContent=e.responseJSON?.data?.message || e.message || 'Preview failed. Check the connection.';
+        }finally{refresh.disabled=false;}
+    }
+    refresh.onclick=preview;
+    stop.onclick=()=>{cancelled=true;stop.disabled=true;};
+    run.onclick=async ()=>{
+        const selected=choices.filter(c=>c.box.checked);
+        if(!selected.length || running || !window.confirm('Permanently clear Current and Total Sales on '+selected.length+
+            ' devices for '+importTab.value.trim()+'? This includes any coins since collection. Google Sheets will stay unchanged.'))return;
+        running=batchRunning=true;cancelled=false;stop.hidden=false;stop.disabled=false;
+        importTab.disabled=refresh.disabled=true;
+        choices.forEach(c=>c.box.disabled=true);updateSelection();
+        let done=0,verified=0;
+        for(const c of selected){
+            if(cancelled)break;
+            summaryText.textContent='Checking '+(done+1)+' of '+selected.length+' · Keep Quick Entry open';
+            c.state.textContent='Checking sheet and ESP…';
+            try{
+                const result=await request('reset_both',c.item.signature);
+                c.state.textContent=statusLabel(result);
+                if(result.status==='verified')verified++;
+            }catch(e){
+                c.state.textContent=e.responseJSON?.data?.message || 'Response lost. Check device before retrying.';
+                if(e.status!==409 || !e.responseJSON)cancelled=true;
+            }
+            done++;
+            if(done<selected.length && !cancelled)await new Promise(resolve=>setTimeout(resolve,2100));
+        }
+        summaryText.textContent=verified+' verified · '+(done-verified)+' need review · '+(selected.length-done)+' stopped. Refresh preview to continue.';
+        running=batchRunning=false;stop.hidden=true;importTab.disabled=refresh.disabled=false;
+        choices=[];updateSelection();
+    };
+    const note=el('p','afcn-quick-note','Auto-reset applies to new entries only. Sheet resets require separate confirmation. Readings show Current / Total.');
+    root.append(top,hint,optin,line,resultList,connect,importer,resetPanel,note);
     panel.insertBefore(root,panel.querySelector('[data-vendo-results]'));
     search.addEventListener('keydown',searchEnter,true);
     amountInput.addEventListener('keydown',amountEnter);
     toggle.addEventListener('click',function() {
         enabled=!enabled; root.hidden=!enabled; toggle.classList.toggle('is-active',enabled);
         toggle.setAttribute('aria-pressed',enabled?'true':'false');
-        if(enabled){search.focus({preventScroll:true});drain();drainSheet();drainReset();}
+        if(enabled){if(!running && !refresh.disabled)preview();(chosenNumber===null?search:amountInput).focus({preventScroll:true});drain();drainSheet();drainReset();}
     });
     // Allow clicking the matching search row when owner names are not unique.
     panel.querySelector('[data-vendo-results]').addEventListener('click',function(e) {
@@ -335,7 +468,7 @@ $(function() {
     window.setTimeout(function(){observer.disconnect();},15000);
 });
 window.addEventListener('beforeunload',function(e) {
-    if(queue.some(x => x.state === 'pending' || x.state === 'sending' || x.state === 'sheet_syncing' || x.state === 'resetting')) {
+    if(batchRunning || queue.some(x => x.state === 'pending' || x.state === 'sending' || x.state === 'sheet_syncing' || x.state === 'resetting')) {
         e.preventDefault();e.returnValue='';
     }
 });

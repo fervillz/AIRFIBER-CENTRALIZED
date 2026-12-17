@@ -103,3 +103,11 @@ An icon-only printer button now appears at the **right end of the compact totals
 Files: `next/features/vendo-history/class-vendo-history.php`, `bootstrap.php`, `ranges.js`, new `print.js`, `history.css`, and `includes/class-afc-vendo-sales.php`.
 
 **Testing:** JavaScript syntax and merge marker checks performed; actual PHP lint and browser rendering still require an environment with repository source and WordPress runtime. Validate live snapshot, saved custom period, no-data partial history, and multi-page printing before production use.
+
+## Quick Entry and sheet resets (2.17.4)
+
+Open VENDO > Quick Entry to preview the latest dated Vendo 2026 tab through today in Manila. The amount field follows matched blank Original cells in sheet order. Enter queues a collection and advances immediately. Ctrl+Enter skips without saving. Use search for manual selection. Check the queue for save or sync failures. Editing the preview date affects imports and bulk resets only. New collections use their collection date.
+
+For already entered positive amounts, review the devices, select them and confirm Reset Current + Total. Keep the page open. Stop takes effect between devices. This clears all current and lifetime sales, including any coins received since collection. Opening Quick Entry and importing do not send batch resets. New-entry auto-reset is a separate opt-in.
+
+The AJAX handler checks administrator permission and nonce, re-reads Original and VENDO MAC, compares signed device rows, and double-reads the ESP. Shared addresses are grouped. Conflicts require review. Date and device claims in non-autoloaded afcn_both_MMDDYY_NUMBER options prevent repeats and retain before/after readings. Treat interrupted attempts as unresolved until manually inspected. Prior verified owner labels apply only to that collection. Use the CLI tests listed in CONTINUE-HERE.md without contacting devices.
