@@ -344,13 +344,15 @@ function setup() {
     sheetInput.type='url'; sheetInput.placeholder='Vendo 2026 sheet URL';
     const connectBtn=el('button','','Connect Sheet'); connectBtn.type='button';
     connectInfo=el('small','','Checking Google Sheet connection…');
+    sheetInput.setAttribute('aria-label','Connected Google Sheet URL');
     connect.append(sheetInput,connectBtn,connectInfo);
+    connectBtn.disabled=true;
     connectBtn.addEventListener('click',function() {
         connectBtn.disabled=true;connectInfo.textContent='Connecting…';
         sheetApi('connect',{url:sheetInput.value.trim()}).done(function(reply){
             if(reply && reply.success && reply.data && reply.data.connected){
                 sheetConnected=true; connectInfo.textContent='Google Sheet connected';
-                sheetInput.value='';
+                sheetInput.value=reply.data.url;updateCard();
                 queue.filter(x=>x.state==='saved').forEach(x=>x.state='sheet_pending');
                 store();renderQueue();drainSheet();
             } else connectInfo.textContent=reply && reply.data && reply.data.message || 'Could not connect';
@@ -360,9 +362,10 @@ function setup() {
     });
     sheetApi('status').done(function(reply){
         sheetConnected=!!(reply && reply.success && reply.data && reply.data.connected);
-        connectInfo.textContent=sheetConnected?'Google Sheet configured':'Connect your Vendo 2026 sheet to enable sync';
+        if(sheetConnected && !sheetInput.value)sheetInput.value=reply.data.url || '';
+        connectInfo.textContent=sheetConnected?'Connected to Vendo 2026':'Connect your Vendo 2026 sheet to enable sync';
         updateCard();if(sheetConnected)drainSheet();
-    }).fail(function(){connectInfo.textContent='Could not check Sheet connection';});
+    }).fail(function(){connectInfo.textContent='Could not check Sheet connection';}).always(()=>{connectBtn.disabled=false;});
     const optin=el('label','afcn-quick-reset-toggle');
     const resetCheck=el('input');
     resetCheck.type='checkbox';resetCheck.checked=false;

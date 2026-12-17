@@ -113,12 +113,20 @@ function afcn_vendo_sheet_sync( $id, $entry_tab = '', $entry_owner = '' ) {
     return $state;
 }
 
+function afcn_vendo_sheet_connection() {
+    $id = afcn_vendo_sheet_id();
+    return array(
+        'connected' => '' !== $id,
+        'url' => $id ? 'https://docs.google.com/spreadsheets/d/' . $id . '/edit' : '',
+    );
+}
+
 add_action( 'wp_ajax_afcn_vendo_sheet', function () {
     if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( array( 'message' => 'Access denied.' ), 403 );
     check_ajax_referer( 'afc_vendo_sales', 'nonce' );
     $op = isset( $_POST['operation'] ) && is_scalar( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : 'status';
     if ( 'status' === $op ) {
-        wp_send_json_success( array( 'connected' => '' !== afcn_vendo_sheet_id() ) );
+        wp_send_json_success( afcn_vendo_sheet_connection() );
     }
     if ( 'connect' === $op ) {
         $url = isset( $_POST['url'] ) && is_scalar( $_POST['url'] ) ? trim( wp_unslash( (string) $_POST['url'] ) ) : '';
@@ -130,7 +138,8 @@ add_action( 'wp_ajax_afcn_vendo_sheet', function () {
         if ( is_wp_error( $meta ) ) wp_send_json_error( array( 'message' => $meta->get_error_message() ), 502 );
         if ( ( $meta['properties']['title'] ?? '' ) !== 'Vendo 2026' ) wp_send_json_error( array( 'message' => 'This is not the Vendo 2026 spreadsheet.' ), 400 );
         update_option( 'afcn_vendo_sheet_id', $id, false );
-        wp_send_json_success( array( 'connected' => true ) );
+        if ( afcn_vendo_sheet_id() !== $id ) wp_send_json_error( array( 'message' => 'Could not save the connection.' ), 500 );
+        wp_send_json_success( afcn_vendo_sheet_connection() );
     }
     if ( 'sync' === $op ) {
         $id = isset( $_POST['collection_id'] ) && is_scalar( $_POST['collection_id'] ) ? absint( $_POST['collection_id'] ) : 0;
