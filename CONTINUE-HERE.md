@@ -2,6 +2,10 @@
 
 Updated: 2026-12-18
 
+## December 18, 2026 — Focused VENDO workspace 2.17.6
+
+Quick Entry shows one owner at a time. Tap the owner for search. More opens settings, directory, imports, resets and report tools. Reset Manager groups devices by state. Tested with mock AJAX responses in mobile and desktop Chrome layouts. No live writes during UI tests.
+
 ## December 18, 2026 — Shared VENDO Directory 2.17.5
 
 The connected Vendo 2026 workbook's VENDO Directory tab owns owner mappings. See docs/VENDO-SALES.md. Search, Quick Entry, import and resets share this mapping. The original text file is a search fallback before first sync. Live two-way sync verified using a temporary row, then removed. No collection import or device reset performed during this change.

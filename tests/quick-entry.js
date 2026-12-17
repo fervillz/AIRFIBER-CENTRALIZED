@@ -3,6 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const js=fs.readFileSync(__dirname+'/../next/features/vendo-history/quick-entry.js','utf8');
 const ctx={window:{afcVendoSales:{},addEventListener(){}},jQuery(){},Event};
 vm.runInNewContext(js.replace('})(jQuery);',`
+    busy=true; // Keep the queue local in the keyboard test.
     search={value:'',dispatchEvent(){},focus(){}};
     collectorInput={value:'Collector'};
     amountInput={value:'',focus(){}};
