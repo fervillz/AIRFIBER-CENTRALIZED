@@ -160,7 +160,7 @@
 		}
 		let found = records.filter( function ( item ) {
 			return statusFilter ? netwatch.has(Number(item.number)) && netwatch.get(Number(item.number)).status === statusFilter && ( !offlineOnly || !query || String(item.number).includes(query) || String(item.owner||'').toLowerCase().includes(query) || String(item.location||'').toLowerCase().includes(query) ) : String( item.number ).includes( query ) ||
-				String( item.owner || '' ).toLowerCase().includes( query ) ||
+				String( item.owner || '' ).toLowerCase().includes( query ) || String( item.aliases || '' ).toLowerCase().includes( query ) ||
 				String( item.location || '' ).toLowerCase().includes( query );
 		} );
 		found.sort( function ( a, b ) {

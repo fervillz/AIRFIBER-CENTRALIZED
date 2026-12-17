@@ -2,6 +2,10 @@
 
 Updated: 2026-12-18
 
+## December 18, 2026 — Shared VENDO Directory 2.17.5
+
+The connected Vendo 2026 workbook's VENDO Directory tab owns owner mappings. See docs/VENDO-SALES.md. Search, Quick Entry, import and resets share this mapping. The original text file is a search fallback before first sync. Live two-way sync verified using a temporary row, then removed. No collection import or device reset performed during this change.
+
 ## December 18, 2026 — VENDO Quick Entry 2.17.4
 
 Quick Entry previews the current collection sheet, advances through unique blank owner rows and offers a separate confirmed Current + Total reset. See docs/VENDO-SALES.md for safeguards and tests. Run node tests/quick-entry.js and php tests/vendo-sheet-reset.php before changing these flows.

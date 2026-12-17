@@ -56,6 +56,10 @@ final class AFC_Vendo_Sales {
 	}
 
 	private static function owner_rows() {
+		if ( function_exists( 'afcn_directory_option' ) ) {
+			$data = get_option( afcn_directory_option(), array() );
+			if ( isset( $data['rows'] ) ) return afcn_directory_search_rows( $data );
+		}
 		$file = AFC_PATH . 'data/vendo-owners.txt';
 		if ( ! is_readable( $file ) ) return array();
 		$rows = array();

@@ -52,3 +52,16 @@
 
 .afcn-quick-top button{min-height:40px;background:#eef7ff;color:#185b90;border:1px solid #b9d7f0;border-radius:8px;padding:6px 12px;cursor:pointer}
 .afcn-quick-hint:not(.is-error){font-size:14px;font-weight:600;color:#126747}
+
+.afcn-directory{margin:8px 0 14px;border:1px solid #bfd8dc;border-radius:10px;padding:10px 12px;color:#174451;background:#f7fbfb;font-size:13px}
+.afcn-directory summary{cursor:pointer;font-weight:700}
+.afcn-directory [hidden]{display:none!important}
+.afcn-directory-tools,.afcn-directory-editor{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:10px 0}
+.afcn-directory-tools input,.afcn-directory-editor label{flex:1 1 190px}
+.afcn-directory input{display:block;box-sizing:border-box;min-width:0;width:100%;background:white;color:#173b49;padding:8px;border:1px solid #bbced4;border-radius:6px;min-height:38px}
+.afcn-directory button{background:#146b68;color:white;border:0;border-radius:6px;cursor:pointer;min-height:38px;padding:7px 12px}
+.afcn-directory button:disabled{opacity:.5}
+.afcn-directory-list{max-height:340px;overflow:auto}
+.afcn-directory-list button{display:grid;grid-template-columns:48px 1fr auto;gap:8px;text-align:left;width:100%;background:white;color:#173b49;border-bottom:1px solid #dae6e8;border-radius:0;overflow-wrap:anywhere}
+.afcn-directory-list button.needs-review{color:#884509;background:#fff8eb}
+.afcn-directory-list button:hover{background:#e1f4f0}

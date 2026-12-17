@@ -20,19 +20,6 @@ function afcn_vendo_sheet_values( $id, $range ) {
     $reply = afcn_vendo_sheet_api( 'GET', $id, $range, null, array( 'valueRenderOption' => 'UNFORMATTED_VALUE' ) );
     return is_wp_error( $reply ) ? $reply : ( isset( $reply['values'] ) && is_array( $reply['values'] ) ? $reply['values'] : array() );
 }
-function afcn_vendo_sheet_owner( $number ) {
-    $file = AFC_PATH . 'data/vendo-owners.txt';
-    if ( ! is_readable( $file ) ) return new WP_Error( 'afcn_sheet_directory', 'Vendo owner directory is missing.' );
-    $matches = array();
-    foreach ( (array) file( $file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES ) as $line ) {
-        $parts = explode( '|', $line, 3 );
-        if ( count( $parts ) !== 3 || ! ctype_digit( trim( $parts[0] ) ) || (int) trim( $parts[0] ) !== $number ) continue;
-        $name = trim( $parts[2] );
-        if ( '' !== $name && '---' !== $name ) $matches[] = $name;
-    }
-    if ( count( $matches ) !== 1 ) return new WP_Error( 'afcn_sheet_owner', 'Vendo has no unique owner mapping; Google sync was skipped.' );
-    return $matches[0];
-}
 function afcn_vendo_sheet_tab( $metadata, $date ) {
     $day = DateTimeImmutable::createFromFormat( '!Y-m-d', substr( $date, 0, 10 ), new DateTimeZone( 'Asia/Manila' ) );
     if ( ! $day ) return new WP_Error( 'afcn_sheet_date', 'Invalid collection date.' );
@@ -69,24 +56,13 @@ function afcn_vendo_sheet_sync( $id, $entry_tab = '', $entry_owner = '' ) {
     }
     $tab = afcn_vendo_sheet_tab( $meta, $row['collected_at'] );
     if ( is_wp_error( $tab ) ) return $tab;
-    $owner = afcn_vendo_sheet_owner( (int) $row['vendo_number'] );
-    if ($entry_tab !== '') {
-        if ($entry_tab !== $tab) return new WP_Error('wrong_tab','Collection tab changed. Review the queued entry.');
-        if (is_wp_error($owner) || strcasecmp($entry_owner,$owner) !== 0) {
-            require_once __DIR__.'/sheet-reset.php';
-            $plan = afcn_reset_plan($tab);
-            if (is_wp_error($plan)) return $plan;
-            $owner = new WP_Error('changed_owner','Sheet mapping changed. Review this entry.');
-            foreach ($plan['entries'] as $entry) {
-                if ($entry['number'] === (int)$row['vendo_number'] && $entry['owner'] === $entry_owner) {
-                    $owner = $entry_owner;
-                    break;
-                }
-            }
-        }
+    if ($entry_tab !== '' && $entry_tab !== $tab) return new WP_Error('wrong_tab','Collection tab changed. Review the queued entry.');
+    $mapping = afcn_vendo_import_owners();
+    if (is_wp_error($mapping)) return $mapping;
+    $number = (int)$row['vendo_number'];
+    if ($entry_owner !== '' && ($mapping[afcn_directory_key($entry_owner)] ?? []) !== [$number]) {
+        return new WP_Error('changed_owner','Directory changed or ambiguous. Review the queued entry.');
     }
-    if ( is_wp_error( $owner ) ) return $owner;
-
     $prefix = "'" . str_replace( "'", "''", $tab ) . "'!";
     $header = afcn_vendo_sheet_values( $sheet_id, $prefix . 'A1:B1' );
     if ( is_wp_error( $header ) ) return $header;
@@ -97,9 +73,12 @@ function afcn_vendo_sheet_sync( $id, $entry_tab = '', $entry_owner = '' ) {
     $values = afcn_vendo_sheet_values( $sheet_id, $prefix . 'A2:B1500' );
     if ( is_wp_error( $values ) ) return $values;
     $matches = array();
-    $normalized_owner = strtolower( trim( $owner ) );
+    $owner = $entry_owner;
     foreach ( $values as $index => $cells ) {
-        if ( strtolower( trim( (string) ( $cells[0] ?? '' ) ) ) === $normalized_owner ) {
+        $label = trim((string)($cells[0] ?? ''));
+        $key = afcn_directory_key($label);
+        if (($mapping[$key] ?? []) === [$number] && ($entry_owner === '' || $key === afcn_directory_key($entry_owner))) {
+            $owner = $label;
             $matches[] = array( 'row' => $index + 2, 'old' => $cells[1] ?? '' );
         }
     }

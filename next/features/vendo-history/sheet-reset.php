@@ -9,19 +9,10 @@ function afcn_reset_plan($tab) {
     $rows = afcn_vendo_sheet_values($id, "'$tab'!A1:B1500");
     if (is_wp_error($rows)) return $rows;
     if (trim($rows[0][1] ?? '') !== 'Original') return new WP_Error('header', 'Expected Original in B1.');
-    $mac = afcn_vendo_sheet_values($id, "'VENDO MAC'!A1:B1500");
-    if (is_wp_error($mac)) return $mac;
-    $directory = afcn_vendo_import_owners();
-    if (is_wp_error($directory)) return $directory;
-    $key = static function($name) { return strtolower(preg_replace('/\s+/u', '', $name)); };
-    $local = $map = $devices = $issues = [];
-    foreach ($directory as $name => $numbers) {
-        foreach ($numbers as $n) $local[$key($name)][$n] = true;
-    }
-    foreach ($mac as $row) {
-        $num = trim((string)($row[1] ?? ''));
-        if (preg_match('/^[1-9]\d{0,2}$/D', $num)) $map[$key($row[0] ?? '')][(int)$num] = true;
-    }
+    $map = afcn_vendo_import_owners();
+    if (is_wp_error($map)) return $map;
+    $key = 'afcn_directory_key';
+    $devices = $issues = [];
     // Historical owner labels are evidence of completion only, never new reset authority.
     global $wpdb;
     $prefix = substr(afcn_reset_day_key($tab,0),0,-1);
@@ -42,8 +33,8 @@ function afcn_reset_plan($tab) {
         $amount = $row[1] ?? null;
         if ($name && ($amount === null || $amount === '')) {
             $k = $key($name);
-            $ids = array_keys($map[$k] ?? $local[$k] ?? []);
-            if (count($ids) === 1 && $counts[$k] === 1 && (!isset($local[$k]) || isset($local[$k][$ids[0]]))) {
+            $ids = ($map[$k] ?? []);
+            if (count($ids) === 1 && $counts[$k] === 1) {
                 $entries[] = ['number'=>$ids[0],'owner'=>$name,'row'=>$i+1];
             }
             continue;
@@ -51,18 +42,18 @@ function afcn_reset_plan($tab) {
         if (!$i || !$name || !is_numeric($amount) || $amount <= 0 || is_numeric($name)
             || preg_match('/^(total\b|original total|cash$|pacoins$|coins\b|shopee$)/i', $name)) continue;
         $k = $key($name);
-        $ids = array_keys($map[$k] ?? $local[$k] ?? []);
+        $ids = ($map[$k] ?? []);
         $n = count($ids) === 1 ? $ids[0] : null;
         $prior = $history[$k] ?? null;
         if ($prior) $n = $prior;
         $host = $n ? afcn_juanfi_host($n) : '';
-        if (!$host || $host === '10.3.23.251' || (!$prior && isset($local[$k]) && !isset($local[$k][$n]))) {
+        if (!$host || $host === '10.3.23.251') {
             $issues[] = $name . ' · ' . (!$ids ? 'No match' : 'Check mapping #' . implode('/', $ids));
             continue;
         }
         if (!isset($devices[$host])) $devices[$host] = ['number'=>$n, 'host'=>$host, 'rows'=>[]];
         $devices[$host]['rows'][] = ['row'=>$i+1, 'owner'=>$name, 'amount'=>$amount,
-            'source'=>$prior ? 'Reset history' : (isset($map[$k]) ? 'VENDO MAC' : 'Directory')];
+            'source'=>$prior ? 'Reset history' : 'Directory'];
     }
     foreach ($devices as $host => &$item) {
         $item['signature'] = hash_hmac('sha256', wp_json_encode([$id,$tab,$item,get_current_user_id()]), wp_salt());

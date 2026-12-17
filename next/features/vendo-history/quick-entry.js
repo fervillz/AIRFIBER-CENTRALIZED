@@ -218,6 +218,89 @@ function amountEnter(ev) {
     advance();
     drain();
 }
+function directoryEditor(title, onChange) {
+    const panel=el('details','afcn-directory');
+    const heading=el('summary','','VENDO Directory');
+    const tools=el('div','afcn-directory-tools');
+    const filter=el('input');
+    filter.type='search';filter.placeholder='Find owner, alias, location or number';
+    filter.setAttribute('aria-label','Search VENDO Directory');
+    const button=text=>{const b=el('button','',text);b.type='button';return b;};
+    const refresh=button('Sync now'),add=button('Add Vendo'),save=button('Save to sheet'),cancel=button('Cancel');
+    const status=el('p');
+    status.setAttribute('aria-live','polite');
+    const list=el('div','afcn-directory-list'),editor=el('div','afcn-directory-editor');
+    const fields={};
+    for(const [key,label] of Object.entries({owner:'Owner',raw:'Vendo #',location:'Location',aliases:'Aliases (separate with |)',notes:'Notes'})){
+        const wrap=el('label','',label);
+        fields[key]=el('input');fields[key].maxLength=500;
+        if(key==='raw')fields[key].inputMode='numeric';
+        wrap.append(fields[key]);editor.append(wrap);
+    }
+    editor.append(save,cancel);editor.hidden=true;
+    tools.append(filter,refresh,add);panel.append(heading,tools,status,editor,list);
+    title.after(panel);
+    let data,line=0,pending=false;
+    function edit(id){
+        if(pending)return;
+        line=id;
+        const row=data.rows[id]||{};
+        for(const [k,input] of Object.entries(fields))input.value=row[k]??'';
+        editor.hidden=false;list.hidden=true;tools.hidden=true;
+        fields.owner.focus();
+    }
+    function close(){
+        editor.hidden=true;list.hidden=false;tools.hidden=false;
+    }
+    function render(){
+        list.replaceChildren();
+        if(!data)return;
+        const term=filter.value.trim().toLowerCase();
+        for(const [id,r] of Object.entries(data.rows)){
+            const label=[r.owner,r.location,r.aliases,r.issue].filter(Boolean).join(' · ');
+            if(!(label+' '+r.raw).toLowerCase().includes(term))continue;
+            const b=button('');
+            b.append(el('strong','',r.raw===''?'—':'#'+r.raw),el('span','',label),el('small','','Edit'));
+            if(r.issue)b.className='needs-review';
+            b.onclick=()=>edit(id);list.append(b);
+        }
+        if(!list.childElementCount)list.textContent='No matching records.';
+    }
+    async function sync(write=false){
+        if(pending)return;
+        pending=save.disabled=refresh.disabled=add.disabled=cancel.disabled=true;
+        const payload={action:'afcn_vendo_directory',nonce:afcVendoSales.nonce,operation:write?'save':'read'};
+        if(write){
+            payload.line=line;payload.version=data.version;
+            for(const [k,input] of Object.entries(fields))payload[k]=input.value.trim();
+        }
+        status.textContent=write?'Saving and verifying…':'Reading VENDO Directory…';
+        try{
+            const reply=await $.post(afcVendoSales.ajaxUrl,payload);
+            if(!reply.success)throw Error(reply.data?.message || 'Directory unavailable');
+            const previous=data?.version;
+            data=reply.data;
+            const rows=Object.values(data.rows);
+            status.textContent=(write?'Saved and verified. ':'Synced. ')+rows.length+' records · '+rows.filter(r=>r.issue).length+' need review';
+            afcVendoSales.owners.splice(0,afcVendoSales.owners.length,...data.search);
+            close();render();
+            if(write || previous!==data.version)onChange();
+        }catch(e){
+            status.textContent=e.responseJSON?.data?.message || e.message || 'Sync failed. Check the sheet before retrying.';
+        }finally{
+            pending=save.disabled=refresh.disabled=cancel.disabled=false;add.disabled=!data;
+        }
+    }
+    filter.oninput=render;refresh.onclick=()=>sync();add.onclick=()=>edit(0);
+    cancel.onclick=close;save.onclick=()=>sync(true);
+    panel.ontoggle=()=>{if(panel.open && editor.hidden)sync();};
+    // Refresh the search list when VENDO opens, without interrupting an edit.
+    const host=title.parentElement;
+    new MutationObserver(()=>{
+        if(!host.hidden && editor.hidden)sync();
+    }).observe(host,{attributes:true,attributeFilter:['hidden']});
+    if(!host.hidden)sync();
+}
 function setup() {
     panel=document.getElementById('afc-vendo-panel');
     search=document.getElementById('afc-vendo-search');
@@ -310,7 +393,7 @@ function setup() {
                 return;
             }
             const x=resp.data;
-            importMsg.textContent=x.new+' new / '+x.already_imported+' existing / '+x.conflicts.length+' conflicts; '+x.skipped.unmatched+' unmatched owners.';
+            importMsg.textContent=x.new+' new / '+x.already_imported+' existing / '+x.conflicts.length+' conflicts; '+x.skipped.unmatched+' unmatched, '+x.skipped.ambiguous+' ambiguous.';
             if(!x.new) return;
             if(!window.confirm('Import '+x.new+' collected amounts from '+tab+' into the WordPress VENDO Sheet Imports database? Existing amounts will not be overwritten. ESP8266 will NOT reset.')) return;
             previewBtn.disabled=true;importMsg.textContent='Importing '+x.new+' records…';
@@ -386,7 +469,7 @@ function setup() {
             if(plan.tab===activeTab){
                 order=plan.entries;orderTab=plan.tab;
                 cursor=order.findIndex(x=>x.number===chosenNumber)+1;
-                if(enabled && !search.value.trim() && chosenNumber===null && document.activeElement!==collectorInput)advance();
+                if(enabled && !search.value.trim() && !amountInput.value && chosenNumber===null && document.activeElement!==collectorInput)advance();
             }
             const devices=Object.values(plan.devices);
             devices.sort((a,b)=>Number(b.status==='ready')-Number(a.status==='ready'));
@@ -411,6 +494,19 @@ function setup() {
         }finally{refresh.disabled=false;}
     }
     refresh.onclick=preview;
+    directoryEditor(title,()=>{
+        if(chosenNumber!==null){
+            const key=s=>s.toLowerCase().replace(/\s+/g,'');
+            const hits=afcVendoSales.owners.filter(r=>[r.owner,...r.aliases.split('|')].some(a=>key(a)===key(chosenOwner)));
+            if(hits.length!==1 || hits[0].number!==chosenNumber){
+                chosenNumber=null;chosenOwner='';selectedTab='';order=[];
+                amountInput.disabled=true;
+                setHint('Directory changed. Check the current owner before entering cash.',true);
+            }
+        }
+        if(search.value)search.dispatchEvent(new Event('input',{bubbles:true}));
+        if(!running && enabled)preview();
+    });
     stop.onclick=()=>{cancelled=true;stop.disabled=true;};
     run.onclick=async ()=>{
         const selected=choices.filter(c=>c.box.checked);

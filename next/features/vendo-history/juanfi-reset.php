@@ -82,9 +82,12 @@ function afcn_vendo_reset_collection( $collection_id ) {
     if ( '' === $sheet_id || ! preg_match( '~^\d{1,2}/\d{1,2}/\d{2}$~D', $sheet_tab ) || $sheet_row < 2 ) {
         return new WP_Error( 'juanfi_reset_sheet_state', 'Google Sheet reference is invalid. No reset was sent.' );
     }
-    $cell = afcn_vendo_sheet_values( $sheet_id, "'" . $sheet_tab . "'!B" . $sheet_row );
-    if ( is_wp_error( $cell ) || ! isset( $cell[0][0] ) ||
-        ! is_numeric( $cell[0][0] ) || abs( (float) $cell[0][0] * 100 - (int) $row['actual_cents'] ) > 0.01 ) {
+    $mapping = afcn_vendo_import_owners();
+    if (is_wp_error($mapping)) return $mapping;
+    $cell = afcn_vendo_sheet_values( $sheet_id, "'" . $sheet_tab . "'!A" . $sheet_row . ':B' . $sheet_row );
+    if ( is_wp_error( $cell ) || ! isset( $cell[0][1] ) ||
+        ($mapping[afcn_directory_key($cell[0][0] ?? '')] ?? []) !== [(int)$row['vendo_number']] ||
+        ! is_numeric( $cell[0][1] ) || abs( (float) $cell[0][1] * 100 - (int) $row['actual_cents'] ) > 0.01 ) {
         return new WP_Error( 'juanfi_reset_sheet_mismatch', 'Google Original cell was changed or could not be verified. No reset was sent.' );
     }
     $total = get_option( 'afcn_vendo_collection_total_' . $collection_id, null );
@@ -95,7 +98,7 @@ function afcn_vendo_reset_collection( $collection_id ) {
     }
     $number = (int) $row['vendo_number'];
     $host = afcn_juanfi_host( $number );
-    if ( '' === $host ) return new WP_Error( 'juanfi_reset_host', 'Unverified device IP mapping.' );
+    if ( '' === $host || '10.3.23.251' === $host ) return new WP_Error( 'juanfi_reset_host', 'Unverified device IP mapping.' );
     $lock_key = 'afcn_vendo_reset_lock_' . $collection_id;
     if ( ! add_option( $lock_key, current_time( 'mysql' ), '', false ) ) {
         return new WP_Error( 'juanfi_reset_busy', 'Reset is already locked for this collection; inspect the device before retrying.' );

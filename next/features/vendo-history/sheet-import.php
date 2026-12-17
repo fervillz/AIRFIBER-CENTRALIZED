@@ -38,19 +38,8 @@ function afcn_vendo_import_install() {
 
 /** Resolve a unique Vendo number from the local owner directory, case insensitive. */
 function afcn_vendo_import_owners() {
-    $path = AFC_PATH . 'data/vendo-owners.txt';
-    if (!is_readable($path)) return new WP_Error('afcn_owner_dir', 'VENDO owner directory missing.');
-    $owners = array();
-    foreach ((array) file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-        $p = explode('|', $line, 3);
-        if (count($p) !== 3 || !ctype_digit(trim($p[0]))) continue;
-        $owner = trim($p[2]);
-        if ('' === $owner || '---' === $owner) continue;
-        $key = strtolower(preg_replace('/\s+/u', ' ', $owner));
-        if (!isset($owners[$key])) $owners[$key] = array();
-        $owners[$key][] = (int) $p[0];
-    }
-    return $owners;
+    $directory = afcn_directory_refresh();
+    return is_wp_error($directory) ? $directory : $directory['map'];
 }
 function afcn_vendo_import_rows($tab) {
     $id = afcn_vendo_sheet_id();
@@ -81,7 +70,8 @@ function afcn_vendo_import_rows($tab) {
             round((float) $value, 2) != (float) $value) {
             $skipped['invalid']++; continue;
         }
-        $key = strtolower(preg_replace('/\s+/u',' ', $name));
+        if (!$name || is_numeric($name) || preg_match('/^(total\b|original total|cash$|pacoins$|coins\b|shopee$)/i',$name)) continue;
+        $key = afcn_directory_key($name);
         if (!isset($mapping[$key])) { $skipped['unmatched']++; continue; }
         if (count($mapping[$key]) !== 1) { $skipped['ambiguous']++; continue; }
         if (!isset($uniqueSheetNames[$key])) $uniqueSheetNames[$key] = 0;
